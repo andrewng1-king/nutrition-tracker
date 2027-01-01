@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from './dayTypes'
 import { planWithTargets, targetSets } from './lift'
 import {
+  beatNote,
   dayPlan,
   daysBetween,
   daysSinceGroup,
@@ -9,6 +10,7 @@ import {
   recentRuns,
   restDays,
   sessionToBeat,
+  shortLoad,
   suggestWorkout,
   weekLeft,
   weekOf,
@@ -320,5 +322,29 @@ describe('chạy', () => {
       '2027-01-03': { run: run(8, 3000) },
     })
     expect(recentRuns(data, FRI, 4).map((r) => r.date)).toEqual(['2026-12-29', '2026-12-22'])
+  })
+})
+
+describe('chữ trên bảng điểm', () => {
+  const beat = { date: '2026-12-25', volume: 7080, diff: -2460, pct: -34.7, part: '' }
+
+  it('đổi câu theo chặng của buổi', () => {
+    expect(beatNote(beat, 'gym', false, 'todo')).toBe('Tổng tạ buổi 25/12. Hôm nay vượt qua nó.')
+    expect(beatNote(beat, 'gym', true, 'todo')).toBe('Tổng tạ buổi 25/12.')
+    expect(beatNote(beat, 'gym', false, 'active')).toBe('Còn 2.460 kg nữa là bằng buổi 25/12.')
+    expect(beatNote({ ...beat, diff: 300, part: 'lưng' }, 'gym', false, 'active')).toBe(
+      'Đã hơn buổi 25/12 được 300 kg phần lưng.',
+    )
+    expect(beatNote({ ...beat, diff: 672, pct: 9.5 }, 'gym', false, 'done')).toBe(
+      'Hơn 672 kg so với buổi 25/12, tức 10%.',
+    )
+    expect(beatNote({ ...beat, diff: 0.3 }, 'gym', false, 'done')).toBe('Bằng đúng buổi 25/12.')
+    expect(beatNote(undefined, 'gym', false, 'done')).toMatch(/lấy làm mốc/)
+  })
+
+  it('bài thể trọng đọc theo rep, đeo tạ thì kèm số kg thêm', () => {
+    expect(shortLoad(map.get('row')!, { kg: 47.5, reps: 12 })).toBe('47,5 × 12')
+    expect(shortLoad(map.get('pullup')!, { kg: 0, reps: 8 })).toBe('8 rep')
+    expect(shortLoad(map.get('pullup')!, { kg: 8, reps: 5 })).toBe('+8 × 5')
   })
 })

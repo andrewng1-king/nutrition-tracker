@@ -8,16 +8,18 @@ import { SwitchSheet } from '../components/SwitchSheet'
 import { dateKey } from '../lib/dates'
 import { n, shortDate, weekday } from '../lib/format'
 import { useData, useDrafts } from '../lib/hooks'
-import { isBodyweight, planWithTargets, summarize } from '../lib/lift'
+import { planWithTargets, summarize } from '../lib/lift'
 import { LIFT_GROUPS, LIFT_GROUP_LABELS } from '../lib/muscles'
 import { formatDuration, formatPace, paceSecPerKm } from '../lib/run'
 import { chooseWorkout, exerciseMap, getDay, setLiftDone, setTurbo } from '../lib/storage'
 import {
+  beatNote,
   dayPlan,
   daysSinceGroup,
   planAsEntries,
   recentRuns,
   sessionToBeat,
+  shortLoad,
   suggestWorkout,
   weekLeft,
   weekOf,
@@ -27,11 +29,10 @@ import {
   workoutRows,
   type Act,
   type ActState,
-  type Beat,
   type PastRun,
   type Row,
 } from '../lib/today'
-import type { AppData, Exercise, LiftMode, LiftSet } from '../lib/types'
+import type { AppData, Exercise, LiftMode } from '../lib/types'
 import { walkLabel } from '../lib/walk'
 
 /** Màn hình con đang mở chồng lên bảng. */
@@ -139,12 +140,6 @@ export function Today({
 
 const kg = (v: number) => n(Math.round(v))
 
-/** "45 × 11" · tay không: "11 rep" · đeo tạ: "+8 × 11" */
-function shortLoad(ex: Exercise, s: LiftSet): string {
-  if (!isBodyweight(ex)) return `${n(s.kg, 2)} × ${s.reps}`
-  return s.kg > 0 ? `+${n(s.kg, 2)} × ${s.reps}` : `${s.reps} rep`
-}
-
 /** "4 set, mỗi tay" — cách đọc số kg của bài, không có nó thì 12 × 10 dễ hiểu lầm. */
 function setsNote(row: Row): string {
   const side = row.ex.perSide
@@ -155,31 +150,6 @@ function setsNote(row: Row): string {
       ? ', từng bên'
       : ''
   return `${row.sets} set${side}`
-}
-
-function beatNote(beat: Beat | undefined, mode: LiftMode, past: boolean, state: ActState): string {
-  if (!beat) {
-    return state === 'done'
-      ? 'Buổi đầu tiên với nhóm cơ này, lấy làm mốc.'
-      : 'Chưa có buổi cùng nhóm cơ để so. Hôm nay đặt mốc.'
-  }
-  const on = `buổi ${shortDate(beat.date)}`
-  const part = beat.part ? ` phần ${beat.part}` : ''
-  if (state === 'todo') {
-    const total = mode === 'gym' ? 'Tổng tạ' : 'Tổng khối lượng'
-    return `${total}${part} ${on}.${past ? '' : ' Hôm nay vượt qua nó.'}`
-  }
-  const diff = Math.round(Math.abs(beat.diff))
-  if (diff === 0) return `Bằng đúng ${on}.`
-  if (state === 'active') {
-    return beat.diff < 0
-      ? `Còn ${kg(diff)} kg${part} nữa là bằng ${on}.`
-      : `Đã hơn ${on} được ${kg(diff)} kg${part}.`
-  }
-  const pct = Math.round(Math.abs(beat.pct))
-  return `${beat.diff > 0 ? 'Hơn' : 'Kém'} ${kg(diff)} kg${part} so với ${on}${
-    pct > 0 ? `, tức ${pct}%` : ''
-  }.`
 }
 
 function LiftBoard({

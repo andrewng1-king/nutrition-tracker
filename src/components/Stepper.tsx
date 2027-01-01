@@ -1,13 +1,14 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import { parseKg, stepValue } from '../lib/lift'
 import { kgInput } from '../lib/setRows'
 import { IconMinus, IconPlus } from './icons'
+import { textWidth } from './Scoreboard'
 
 const HOLD_DELAY = 380
 const HOLD_EVERY = 85
 
 /**
- * Ô số kẹp giữa hai nút − / +. Nhấn giữ thì chạy liên tục.
+ * Con số thật to kẹp giữa hai nút − / + đủ rộng cho ngón cái. Nhấn giữ thì chạy liên tục.
  *
  * Bấm bằng `pointerdown` chứ không đợi `click`: giữa hiệp tập, nhấn là phải nhảy
  * số ngay, không trễ 300ms, và `preventDefault` giữ bàn phím không bật lên vì ô
@@ -21,7 +22,6 @@ export function Stepper({
   label,
   integer,
   unit,
-  size,
 }: {
   value: string
   onChange: (value: string) => void
@@ -29,10 +29,8 @@ export function Stepper({
   label: string
   /** ô rep: chỉ số nguyên, bàn phím số không có dấu phẩy */
   integer?: boolean
-  /** đơn vị in nhỏ dưới con số ("kg", "rep") — nằm trong ô, không ăn bề ngang */
+  /** đơn vị in nhỏ cạnh con số ("kg", "rep") */
   unit?: string
-  /** 'lg' = thẻ set đang tập: ô cao, số to, nút ± vuông đủ cho ngón cái */
-  size?: 'lg'
 }) {
   const valueRef = useRef(value)
   valueRef.current = value
@@ -71,7 +69,7 @@ export function Stepper({
   })
 
   return (
-    <div className={size ? `stepper ${size}` : 'stepper'}>
+    <div className="stepper">
       <button
         type="button"
         className="stepper-btn"
@@ -80,7 +78,11 @@ export function Stepper({
       >
         <IconMinus className="ico" />
       </button>
-      <label className={unit ? 'stepper-field has-unit' : 'stepper-field'}>
+      {/* --em: ô số rộng đúng bằng chữ số, để đơn vị đứng sát ngay cạnh */}
+      <label
+        className="stepper-field"
+        style={{ '--em': textWidth(value || '0') } as CSSProperties}
+      >
         <input
           inputMode={integer ? 'numeric' : 'decimal'}
           placeholder="0"

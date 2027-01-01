@@ -1,10 +1,11 @@
 import { parseDateKey } from './dates'
 import { dayTypesFor } from './dayTypes'
-import { shiftDate, weekday } from './format'
+import { n, shiftDate, shortDate, weekday } from './format'
 import {
   asLogged,
   compareWithPrevious,
   e1rm,
+  isBodyweight,
   isSessionLocked,
   lastSetsFor,
   liftDates,
@@ -451,4 +452,45 @@ export function recentRuns(data: AppData, upTo: string, limit: number): PastRun[
     .reverse()
     .slice(0, limit)
     .map((date) => ({ date, run: data.days[date].run! }))
+}
+
+// ---------------- chữ trên bảng điểm ----------------
+
+const kg = (v: number) => n(Math.round(v))
+
+/** "45 × 11" · tay không: "11 rep" · đeo tạ: "+8 × 11" */
+export function shortLoad(ex: Exercise, s: LiftSet): string {
+  if (!isBodyweight(ex)) return `${n(s.kg, 2)} × ${s.reps}`
+  return s.kg > 0 ? `+${n(s.kg, 2)} × ${s.reps}` : `${s.reps} rep`
+}
+
+/** Câu dưới con số to: còn bao nhiêu kg nữa thì bằng buổi trước. */
+export function beatNote(
+  beat: Beat | undefined,
+  mode: LiftMode,
+  past: boolean,
+  state: ActState,
+): string {
+  if (!beat) {
+    return state === 'done'
+      ? 'Buổi đầu tiên với nhóm cơ này, lấy làm mốc.'
+      : 'Chưa có buổi cùng nhóm cơ để so. Hôm nay đặt mốc.'
+  }
+  const on = `buổi ${shortDate(beat.date)}`
+  const part = beat.part ? ` phần ${beat.part}` : ''
+  if (state === 'todo') {
+    const total = mode === 'gym' ? 'Tổng tạ' : 'Tổng khối lượng'
+    return `${total}${part} ${on}.${past ? '' : ' Hôm nay vượt qua nó.'}`
+  }
+  const diff = Math.round(Math.abs(beat.diff))
+  if (diff === 0) return `Bằng đúng ${on}.`
+  if (state === 'active') {
+    return beat.diff < 0
+      ? `Còn ${kg(diff)} kg${part} nữa là bằng ${on}.`
+      : `Đã hơn ${on} được ${kg(diff)} kg${part}.`
+  }
+  const pct = Math.round(Math.abs(beat.pct))
+  return `${beat.diff > 0 ? 'Hơn' : 'Kém'} ${kg(diff)} kg${part} so với ${on}${
+    pct > 0 ? `, tức ${pct}%` : ''
+  }.`
 }

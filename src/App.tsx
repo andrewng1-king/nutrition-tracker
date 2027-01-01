@@ -87,10 +87,10 @@ export default function App() {
         stale.length > 0 && (
           <Popup label="Bài đang tập dở" onClose={() => setResumeAsked(true)}>
             <IconLift className="popup-ico neutral" />
-            <p style={{ margin: 0, textAlign: 'center', fontWeight: 600 }}>
+            <p className="pop-title">
               Bạn đang tập dở “{stale[0].exerciseName}”, tiếp tục không?
             </p>
-            <p className="dim" style={{ margin: 0, textAlign: 'center' }}>
+            <p className="pop-text">
               {dayLabel(stale[0].date)} · nháp lúc {clock(stale[0].updatedAt)}
               {stale.length > 1 ? ` · còn ${stale.length - 1} bài khác đang dở` : ''}
             </p>
@@ -134,21 +134,21 @@ function FirstSyncChoice({ remoteDays, localDays }: { remoteDays: number; localD
   return (
     <Popup label="Chọn dữ liệu để đồng bộ" onClose={() => {}}>
       <IconCloud className="popup-ico neutral" />
-      <h2 className="h2">Tài khoản đã có dữ liệu</h2>
-      <p className="dim" style={{ margin: 0, textAlign: 'center' }}>
+      <h2 className="pop-title">Tài khoản đã có dữ liệu</h2>
+      <p className="pop-text">
         Tài khoản có {n(remoteDays)} ngày đã log, máy này có {n(localDays)} ngày. Chọn cách
         ghép:
       </p>
       <button className="btn primary full" onClick={() => resolveFirstSync('remote')}>
         Dùng dữ liệu tài khoản
       </button>
-      <p className="dim" style={{ margin: 0, textAlign: 'center' }}>
+      <p className="pop-text">
         Bỏ dữ liệu trên máy này, lấy nguyên bản trên Supabase.
       </p>
       <button className="btn full" onClick={() => resolveFirstSync('merge')}>
         Gộp cả hai
       </button>
-      <p className="dim" style={{ margin: 0, textAlign: 'center' }}>
+      <p className="pop-text">
         Giữ các ngày chỉ máy này có; ngày trùng lấy bản tài khoản.
       </p>
       <button className="btn sm" onClick={downloadBackup}>

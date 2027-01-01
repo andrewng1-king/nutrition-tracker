@@ -196,10 +196,10 @@ export function RunSheet({ date, onClose }: { date: string; onClose: () => void 
       {confirming && (
         <Popup label="Xác nhận lưu buổi chạy" onClose={() => setConfirming(false)}>
           <IconTurbo className="popup-ico" />
-          <h2 className="h2" style={{ textAlign: 'center' }}>
+          <h2 className="pop-title">
             Chắc chưa?
           </h2>
-          <p className="dim" style={{ margin: 0, textAlign: 'center' }}>
+          <p className="pop-text">
             Lưu <b>{n(distance, 2)} km</b>
             {durationSec > 0 ? ` · ${formatDuration(durationSec)}` : ''} · đốt{' '}
             <b>{n(burn)} kcal</b>. Sau khi lưu sẽ không sửa hay xoá lại được.
