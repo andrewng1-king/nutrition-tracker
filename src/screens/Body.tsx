@@ -28,6 +28,8 @@ export function Body() {
   const weights = useMemo(() => series(data, 'weightKg', range), [data, range])
   const waists = useMemo(() => series(data, 'waistCm', range), [data, range])
 
+  const valid = [weight, waist].every((v) => v.trim() === '' || Number(v) > 0)
+
   const save = () => {
     const w = weight.trim() === '' ? undefined : Number(weight)
     const c = waist.trim() === '' ? undefined : Number(waist)
@@ -74,11 +76,16 @@ export function Body() {
         <button
           className="btn primary full"
           style={{ marginTop: 10 }}
-          disabled={!dirty}
+          disabled={!dirty || !valid}
           onClick={save}
         >
           Lưu số đo
         </button>
+        {!valid && (
+          <p className="dim" role="alert" style={{ margin: '8px 0 0' }}>
+            Số đo phải lớn hơn 0. Để trống nếu không đo.
+          </p>
+        )}
       </div>
 
       <div className="seg">

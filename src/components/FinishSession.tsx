@@ -23,7 +23,7 @@ import {
 import { clearRest } from '../lib/rest'
 import { doneSets, pendingIndexes } from '../lib/setRows'
 import { clearPlan, exerciseMap, getDay, setLiftDone, setLiftEntry } from '../lib/storage'
-import { flushSync } from '../lib/sync'
+import { flushSync, type SaveResult } from '../lib/sync'
 import type { LiftGroup, LiftMode } from '../lib/types'
 import { walkLabel } from '../lib/walk'
 import { Popup } from './Popup'
@@ -78,7 +78,7 @@ export function FinishSession({
 
   const needsConfirm = leftover.pendingSets > 0 || unplayed > 0
   const [step, setStep] = useState<Step>(needsConfirm ? 'confirm' : 'start')
-  const [synced, setSynced] = useState<'synced' | 'pending' | 'local'>('local')
+  const [synced, setSynced] = useState<SaveResult>('local')
 
   const save = (tickPending: boolean) => {
     if (tickPending) {
@@ -180,7 +180,12 @@ export function FinishSession({
       )}
 
       {step === 'done' && (
-        <SessionSummary date={date} mode={mode} heading="Đã lưu buổi tập" synced={synced}>
+        <SessionSummary
+          date={date}
+          mode={mode}
+          heading={synced === 'unsaved' ? 'Chưa lưu được trên máy' : 'Đã lưu buổi tập'}
+          synced={synced}
+        >
           <button className="btn primary full" onClick={onDone}>
             Xong
           </button>
@@ -210,7 +215,7 @@ export function SessionSummary({
   mode: LiftMode
   heading?: string
   details?: boolean
-  synced?: 'synced' | 'pending' | 'local'
+  synced?: SaveResult
   children: ReactNode
 }) {
   const data = useData()
@@ -238,15 +243,15 @@ export function SessionSummary({
                 cy="32"
                 r="28"
                 fill="none"
-                stroke="var(--lime)"
+                stroke={synced === 'unsaved' ? 'var(--warn)' : 'var(--lime)'}
                 strokeWidth="5"
                 transform="rotate(-90 32 32)"
               />
               <path
                 className="finish-tick"
-                d="m20 33 8 8 16-17"
+                d={synced === 'unsaved' ? 'M32 19v17M32 45v.5' : 'm20 33 8 8 16-17'}
                 fill="none"
-                stroke="var(--lime)"
+                stroke={synced === 'unsaved' ? 'var(--warn)' : 'var(--lime)'}
                 strokeWidth="5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -258,6 +263,7 @@ export function SessionSummary({
             {label ? `${label} · ` : ''}
             {weekday(date)} {shortDate(date)}
             {synced === 'pending' && ' · lưu trên máy, sẽ đồng bộ khi có mạng'}
+            {synced === 'unsaved' && ' · đừng đóng app, hãy thử lưu lại'}
           </p>
         </>
       ) : (

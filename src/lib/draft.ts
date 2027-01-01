@@ -1,3 +1,4 @@
+import { persist } from './persistence'
 import type { LiftMode } from './types'
 
 /**
@@ -57,11 +58,7 @@ const changeListeners = new Set<(origin: 'local' | 'remote') => void>()
 
 function set(next: DraftMap, origin: 'local' | 'remote') {
   drafts = next
-  try {
-    localStorage.setItem(KEY, JSON.stringify(drafts))
-  } catch (err) {
-    console.error('Không lưu được bản nháp', err)
-  }
+  persist(KEY, JSON.stringify(drafts))
   changeListeners.forEach((l) => l(origin))
   listeners.forEach((l) => l())
 }

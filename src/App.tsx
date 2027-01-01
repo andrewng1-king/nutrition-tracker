@@ -1,6 +1,7 @@
 import { useCallback, useState, type ComponentType } from 'react'
 import { IconCloud, IconHistory, IconLift, IconProfile, IconToday } from './components/icons'
 import { Popup } from './components/Popup'
+import { StorageNotice } from './components/StorageNotice'
 import { BOOT_AT, clearDraftsBefore, draftsBefore, type LiftDraft } from './lib/draft'
 import { dayLabel, n } from './lib/format'
 import { useDrafts, useSync } from './lib/hooks'
@@ -42,6 +43,7 @@ export default function App() {
 
   return (
     <div className="app">
+      <StorageNotice />
       {tab === 'today' && (
         <Today date={date} setDate={setDate} onSettings={() => setSettings(true)} />
       )}

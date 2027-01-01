@@ -2478,6 +2478,43 @@ input[type='number']::-webkit-inner-spin-button {
   }
 }
 
+/* ---------- báo không lưu / không đọc được dữ liệu ---------- */
+
+.storage-notice {
+  flex: none;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 14px 20px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--warn);
+  color: var(--tone-ink);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.storage-notice strong {
+  font-size: 16px;
+}
+
+.storage-notice p {
+  margin: 0;
+}
+
+.storage-notice .row {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.storage-notice .btn {
+  background: var(--tone-ink);
+  border-color: var(--tone-ink);
+  color: var(--text);
+}
+
 /* ---------- trang toàn màn hình (luồng buổi tập) ---------- */
 
 /* Nằm trên thanh tab (40) nhưng dưới sheet/popup (50): popup hoàn thành buổi và

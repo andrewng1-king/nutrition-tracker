@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { matchName, shortDate } from '../lib/format'
 import { useData, usePref } from '../lib/hooks'
-import { GEAR_LABELS, lastChange, lastSetsFor, setLabel } from '../lib/lift'
+import { asLogged, GEAR_LABELS, lastChange, lastSetsFor, setLabel } from '../lib/lift'
 import { dateKey } from '../lib/dates'
 import { LIFT_GROUPS, LIFT_GROUP_LABELS } from '../lib/muscles'
 import { allExercises, restoreExercise } from '../lib/storage'
@@ -132,7 +132,7 @@ export function ExerciseList({
                       <span className="ex-group">{LIFT_GROUP_LABELS[ex.group]}</span> ·{' '}
                       {GEAR_LABELS[ex.gear]}
                       {top
-                        ? ` · lần cuối ${setLabel(ex, top)} (${shortDate(last!.date)})`
+                        ? ` · lần cuối ${setLabel(asLogged(ex, last), top)} (${shortDate(last!.date)})`
                         : ' · chưa tập lần nào'}
                     </span>
                   </span>

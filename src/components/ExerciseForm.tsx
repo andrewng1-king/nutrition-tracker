@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useData } from '../lib/hooks'
-import { DEFAULT_KG_STEP, GEAR_LABELS, parseKg } from '../lib/lift'
+import { dateKey } from '../lib/dates'
+import { DEFAULT_KG_STEP, GEAR_LABELS, lastSetsFor, parseKg, rulesOf } from '../lib/lift'
 import { LIFT_GROUPS, LIFT_GROUP_LABELS, LIFT_SUBS, SUB_LABELS } from '../lib/muscles'
 import { kgInput } from '../lib/setRows'
 import {
@@ -60,10 +61,17 @@ export function ExerciseForm({
   const [kgStep, setKgStep] = useState(kgInput(existing?.kgStep ?? DEFAULT_KG_STEP))
   const step = parseKg(kgStep)
   const [deleting, setDeleting] = useState(false)
+  const effectivePerSide = perSide && allowPerSide(gear)
+
+  // Đổi cách tính chỉ áp dụng từ hôm nay, xem `keepOldRules` — nói trước khi bấm lưu.
+  const keepsPast =
+    existing !== undefined &&
+    JSON.stringify(rulesOf(existing)) !==
+      JSON.stringify({ gear, perSide: effectivePerSide, unilateral }) &&
+    lastSetsFor(data, existing.id, dateKey()) !== undefined
 
   const canReset =
     existing && !existing.deleted ? isOverriddenSeedExercise(existing.id, data) : false
-  const effectivePerSide = perSide && allowPerSide(gear)
   // Ví dụ volume theo đúng hai cờ đang chọn — bật cả hai thì thấy ngay là nhân 4.
   const sampleVolume = 20 * (effectivePerSide ? 2 : 1) * 10 * (unilateral ? 2 : 1)
 
@@ -207,6 +215,12 @@ export function ExerciseForm({
           />
         </div>
       </div>
+
+      {keepsPast && (
+        <p className="dim" style={{ margin: 0 }}>
+          Cách tính mới áp dụng từ hôm nay. Các buổi trước giữ nguyên số kg.
+        </p>
+      )}
 
       <button
         className="btn primary full"

@@ -5,6 +5,7 @@ import { useData, useDrafts } from '../lib/hooks'
 import {
   GEAR_LABELS,
   e1rm,
+  asLogged,
   entryVolume,
   isBodyweight,
   kgStepFor,
@@ -151,7 +152,7 @@ export function LiftSession({
       <Page title={ex.name} onBack={toSession} footer={restBar}>
         <SetEditor
           key={ex.id}
-          ex={ex}
+          ex={asLogged(ex, lifts.find((e) => e.exerciseId === ex.id))}
           date={date}
           planned={plan.find((p) => p.exerciseId === ex.id)?.sets}
           onDone={toSession}
@@ -616,7 +617,7 @@ function PickView({
                   <span className="dim num">
                     {LIFT_GROUP_LABELS[ex.group]} · {GEAR_LABELS[ex.gear]}
                     {top
-                      ? ` · lần trước ${setLabel(ex, top)} (${shortDate(last!.date)})`
+                      ? ` · lần trước ${setLabel(asLogged(ex, last), top)} (${shortDate(last!.date)})`
                       : ' · chưa tập lần nào'}
                   </span>
                 </span>
@@ -664,10 +665,10 @@ function SetEditor({
   onEditExercise: () => void
 }) {
   const data = useData()
+  const existing = (getDay(date, data).lifts ?? []).find((e) => e.exerciseId === ex.id)
   const bodyKg = data.settings.weightKg
   const body = isBodyweight(ex)
   const step = kgStepFor(ex)
-  const existing = (getDay(date, data).lifts ?? []).find((e) => e.exerciseId === ex.id)
   const last = useMemo(() => lastSetsFor(data, ex.id, date), [data, ex.id, date])
   const record = useMemo(
     () => priorBestE1rm(data, ex, date, bodyKg),
@@ -792,7 +793,7 @@ function SetEditor({
   }
 
   const sets = rows.map(rowToSet).filter((s) => isValidSet(s, body))
-  const volume = sets.reduce((sum, s) => sum + setVolume(ex, s, bodyKg), 0)
+  const volume = sets.reduce((sum, s) => sum + setVolume(ex, s, existing?.bodyKg ?? bodyKg), 0)
   const best = sets.reduce((b, s) => Math.max(b, e1rm(ex, s, bodyKg)), 0)
   const isPr = best > 0 && record > 0 && best > record
 

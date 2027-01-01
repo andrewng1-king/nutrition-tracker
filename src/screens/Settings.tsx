@@ -49,14 +49,7 @@ export function Settings({ onBack, onSeeded }: { onBack: () => void; onSeeded: (
         <h2 className="h2">Cơ thể</h2>
         <div className="field">
           <label htmlFor="s-weight">Cân nặng (kg)</label>
-          <input
-            id="s-weight"
-            type="number"
-            inputMode="decimal"
-            step="0.1"
-            value={s.weightKg}
-            onChange={(e) => setSettings({ weightKg: Number(e.target.value) })}
-          />
+          <WeightInput value={s.weightKg} onChange={(weightKg) => setSettings({ weightKg })} />
         </div>
         <p className="dim" style={{ margin: 0 }}>
           Dùng để ước tính kcal đốt khi chạy, đi bộ dốc và volume bài thể trọng.
@@ -194,6 +187,31 @@ export function Settings({ onBack, onSeeded }: { onBack: () => void; onSeeded: (
         <DevTools onSeeded={onSeeded} />
       </section>
     </Page>
+  )
+}
+
+/** Dưới mức này là đang gõ dở ("6" của "61"), chưa phải cân nặng thật. */
+const MIN_WEIGHT = 20
+
+/** Xoá trắng để gõ lại thì chưa ghi gì — không thì cân nặng thành 0 trong lúc gõ. */
+function WeightInput({ value, onChange }: { value: number; onChange: (kg: number) => void }) {
+  /** đang gõ dở; null = hiện đúng số đã lưu */
+  const [raw, setRaw] = useState<string | null>(null)
+  return (
+    <input
+      id="s-weight"
+      type="number"
+      inputMode="decimal"
+      step="0.1"
+      min={MIN_WEIGHT}
+      value={raw ?? value}
+      onChange={(e) => {
+        setRaw(e.target.value)
+        const kg = Number(e.target.value)
+        if (kg >= MIN_WEIGHT) onChange(kg)
+      }}
+      onBlur={() => setRaw(null)}
+    />
   )
 }
 

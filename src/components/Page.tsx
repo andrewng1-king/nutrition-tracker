@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useOverlay } from '../lib/hooks'
 import { IconChevron } from './icons'
+import { StorageNotice } from './StorageNotice'
 
 /**
  * Trang toàn màn hình, che cả thanh tab. Dùng cho luồng buổi tập: giữa hiệp tập
@@ -32,6 +33,7 @@ export function Page({
         <strong className="truncate grow">{title}</strong>
         {action}
       </div>
+      <StorageNotice />
       <div className="page-body">{children}</div>
       {footer && <div className="page-foot">{footer}</div>}
     </div>

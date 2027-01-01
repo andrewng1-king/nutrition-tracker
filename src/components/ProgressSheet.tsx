@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { n, shortDate, weekday, shiftDate } from '../lib/format'
 import { useData } from '../lib/hooks'
 import {
+  asLogged,
   exerciseHistory,
   isBodyweight,
   kgLabel,
@@ -226,7 +227,7 @@ export function ProgressSheet({ ex, onClose }: { ex: Exercise; onClose: () => vo
             <MiniStat label="volume" value={`${volumeShort(selected.p.volume)}`} />
             <MiniStat
               label={isBodyweight(ex) ? 'top set' : '1RM'}
-              value={isBodyweight(ex) ? setLabel(ex, selected.p.top) : n(selected.p.e1rm, 1)}
+              value={isBodyweight(ex) ? setLabel(asLogged(ex, selected.p.entry), selected.p.top) : n(selected.p.e1rm, 1)}
             />
           </div>
         </div>
@@ -244,7 +245,7 @@ export function ProgressSheet({ ex, onClose }: { ex: Exercise; onClose: () => vo
               {weekday(p.date)} {shortDate(p.date)}
             </span>
             <span className="grow num truncate">
-              {setLabel(ex, p.top)}
+              {setLabel(asLogged(ex, p.entry), p.top)}
               {pr && <span className="pr-dot" aria-label="kỷ lục" />}
             </span>
             <span className="dim num">
@@ -262,8 +263,8 @@ export function ProgressSheet({ ex, onClose }: { ex: Exercise; onClose: () => vo
       )}
       {isBodyweight(ex) && metric.key === 'volume' && (
         <p className="dim" style={{ margin: 0 }}>
-          Volume bài thể trọng tính theo cân nặng cơ thể ({n(bodyKg, 1)} kg) cộng phần đeo
-          thêm — đổi cân nặng ở tab Profile sẽ đổi theo.
+          Volume bài thể trọng tính theo cân nặng lúc tập cộng phần đeo thêm, nên cân lại sau
+          này không đổi số của buổi cũ.
         </p>
       )}
     </Sheet>

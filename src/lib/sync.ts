@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { draftStore, type DraftMap } from './draft'
-import { blankData, store } from './storage'
+import { hasPendingWrite, isUnreadable, persist, problemStore, setUnreadable } from './persistence'
+import { blankData, DATA_KEY, store } from './storage'
 import { supabase } from './supabase'
 import {
   changedDays,
@@ -47,7 +48,7 @@ export interface SyncState {
   status: SyncStatus
   error?: string
   lastSyncAt?: number
-  /** số ngày + phần cài đặt đang chờ đẩy lên */
+  /** số ngày + phần cài đặt + nháp đang chờ đẩy lên */
   pending: number
   /** lần đầu đăng nhập: máy và tài khoản đều có dữ liệu, chờ người dùng chọn */
   choice?: { remoteDays: number; localDays: number }
@@ -66,15 +67,23 @@ function loadMeta(): SyncMeta {
 let meta: SyncMeta = loadMeta()
 
 function saveMeta() {
-  try {
-    localStorage.setItem(META_KEY, JSON.stringify(meta))
-  } catch (err) {
-    console.error('Không lưu được trạng thái đồng bộ', err)
-  }
+  // Dữ liệu chưa nằm trên đĩa thì cũng chưa ghi mốc đã kéo: lỡ app bị tắt lúc này, lần
+  // mở sau phải kéo lại những ngày đó chứ không được coi là đã có.
+  if (hasPendingWrite(DATA_KEY)) return
+  persist(META_KEY, JSON.stringify(meta))
 }
 
 const pendingCount = () =>
-  Object.keys(meta.dirtyDays).length + (meta.metaDirtyAt ? 1 : 0)
+  Object.keys(meta.dirtyDays).length + (meta.metaDirtyAt ? 1 : 0) + (meta.draftDirtyAt ? 1 : 0)
+
+/**
+ * Mốc giờ của một lần sửa, luôn lớn hơn mọi mốc máy này đã thấy: máy kia chạy nhanh giờ
+ * vài phút thì lần sửa sau ở máy này vẫn phải thắng, và hai lần sửa không trùng mốc.
+ */
+function editStamp() {
+  const seen = [meta.metaDirtyAt, meta.metaSeenAt, meta.draftDirtyAt, meta.draftSeenAt]
+  return Math.max(Date.now(), ...[...seen, ...Object.values(meta.dirtyDays)].map((t) => (t ?? 0) + 1))
+}
 
 let state: SyncState = {
   configured: Boolean(supabase),
@@ -295,6 +304,30 @@ function adoptRemote(uid: string, remoteMeta: RemoteMeta | null, remoteDays: Rem
   saveMeta()
 }
 
+/**
+ * Dữ liệu trên máy đọc không ra: thay bằng bản trên tài khoản, chỉ khi người dùng bấm.
+ * Trả về câu báo lỗi, hoặc null khi xong.
+ */
+export async function restoreFromAccount(): Promise<string | null> {
+  const uid = userId
+  if (!supabase || !uid || !isUnreadable()) return null
+  try {
+    const [remoteMeta, remoteDays] = await Promise.all([fetchMeta(), fetchDays()])
+    if (!remoteMeta && remoteDays.length === 0) return 'Tài khoản chưa có dữ liệu nào.'
+    setUnreadable(false)
+    try {
+      adoptRemote(uid, remoteMeta, remoteDays)
+    } catch (err) {
+      setUnreadable(true)
+      throw err
+    }
+    setState({ status: 'idle', error: undefined, pending: pendingCount() })
+    return null
+  } catch (err) {
+    return describe(err)
+  }
+}
+
 /** Người dùng trả lời câu hỏi lần đầu đăng nhập. */
 export function resolveFirstSync(kind: 'remote' | 'merge') {
   const pendingData = firstSyncData
@@ -324,6 +357,11 @@ export function resolveFirstSync(kind: 'remote' | 'merge') {
 
 export async function syncNow(): Promise<void> {
   if (!supabase || !userId || state.choice) return
+  // State đang trống vì đọc hỏng, không phải vì người dùng xoá: đừng đẩy nó lên tài khoản.
+  if (isUnreadable()) {
+    setState({ status: 'error', error: 'Dữ liệu trên máy đang không đọc được nên chưa đồng bộ.' })
+    return
+  }
   if (running) {
     again = true
     return
@@ -366,10 +404,12 @@ export async function syncNow(): Promise<void> {
  * Đẩy ngay phần đang chờ thay vì đợi hẹn giờ, và chờ xong tối đa `timeoutMs`.
  * Dùng cho nút "Hoàn thành buổi tập" — vòng loading quay đúng bằng thời gian lưu
  * thật. 'local' = chưa đăng nhập, dữ liệu chỉ nằm trên máy; 'pending' = mất
- * mạng hoặc quá giờ, phần còn lại tự đẩy lên sau.
+ * mạng hoặc quá giờ, phần còn lại tự đẩy lên sau; 'unsaved' = máy cũng không ghi được.
  */
-export async function flushSync(timeoutMs = 4000): Promise<'synced' | 'pending' | 'local'> {
-  if (!supabase || !userId) return 'local'
+export type SaveResult = 'synced' | 'pending' | 'local' | 'unsaved'
+
+export async function flushSync(timeoutMs = 4000): Promise<SaveResult> {
+  if (!supabase || !userId) return problemStore.get() ? 'unsaved' : 'local'
   clearTimeout(pushTimer)
   const deadline = Date.now() + timeoutMs
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -377,7 +417,8 @@ export async function flushSync(timeoutMs = 4000): Promise<'synced' | 'pending' 
   // Đang có lượt đồng bộ khác chạy thì syncNow chỉ hẹn thêm một lượt rồi về ngay.
   while ((running || again) && Date.now() < deadline) await wait(100)
   const done = !running && !again && state.status === 'idle' && state.pending === 0
-  return done && !state.choice ? 'synced' : 'pending'
+  if (done && !state.choice) return 'synced'
+  return problemStore.get() ? 'unsaved' : 'pending'
 }
 
 function schedulePush() {
@@ -410,9 +451,14 @@ export function initSync() {
   if (!supabase || started) return
   started = true
 
+  // Ghi lại được sau một hồi lỗi: lưu nốt danh sách ngày chờ đẩy, xem `saveMeta`.
+  problemStore.subscribe(() => {
+    if (!problemStore.get()) saveMeta()
+  })
+
   store.onCommit((prev, next, origin) => {
-    if (origin === 'remote') return
-    const now = Date.now()
+    if (origin === 'remote' || isUnreadable()) return
+    const now = editStamp()
     for (const date of changedDays(prev, next)) meta.dirtyDays[date] = now
     if (metaChanged(prev, next)) meta.metaDirtyAt = now
     saveMeta()
@@ -422,8 +468,9 @@ export function initSync() {
 
   draftStore.onChange((origin) => {
     if (origin === 'remote') return
-    meta.draftDirtyAt = Date.now()
+    meta.draftDirtyAt = editStamp()
     saveMeta()
+    setState({ pending: pendingCount() })
     schedulePush()
   })
 

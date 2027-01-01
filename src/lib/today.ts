@@ -2,6 +2,7 @@ import { parseDateKey } from './dates'
 import { dayTypesFor } from './dayTypes'
 import { shiftDate, weekday } from './format'
 import {
+  asLogged,
   compareWithPrevious,
   e1rm,
   isSessionLocked,
@@ -340,9 +341,9 @@ export interface Row {
 /** Lệch dưới mức này coi như bằng — sai số làm tròn của công thức 1RM. */
 const SAME = 0.01
 
-function verdictOf(ex: Exercise, now: LiftSet, last: LiftSet | undefined, bodyKg: number): Verdict {
-  if (!last) return 'new'
-  const diff = e1rm(ex, now, bodyKg) - e1rm(ex, last, bodyKg)
+function verdictOf(now: number, last: number | undefined): Verdict {
+  if (last === undefined) return 'new'
+  const diff = now - last
   return diff > SAME ? 'up' : diff < -SAME ? 'down' : 'same'
 }
 
@@ -371,7 +372,13 @@ export function workoutRows(
       last,
       now: now && now.reps > 0 ? now : undefined,
       logged: entry !== undefined,
-      verdict: entry && now ? verdictOf(ex, now, last, bodyKg) : undefined,
+      verdict:
+        entry && now
+          ? verdictOf(
+              e1rm(asLogged(ex, entry), now, bodyKg),
+              last && e1rm(asLogged(ex, before), last, bodyKg),
+            )
+          : undefined,
     }
   })
 }
