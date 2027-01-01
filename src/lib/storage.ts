@@ -1,7 +1,10 @@
 import { SEED_EXERCISES } from '../data/exercises'
 import { dateKey } from './dates'
-import { DEFAULT_SETTINGS, dayTypesFor } from './dayTypes'
+import { dayTypesFor } from './dayTypes'
+import { asLogged, isBodyweight, rulesOf } from './lift'
 import { normalizeExercise } from './muscles'
+import { isUnreadable, persist, setUnreadable } from './persistence'
+import { DATA_VERSION, emptyData, measuredWeight, readAppData } from './readData'
 import type {
   AppData,
   DayLog,
@@ -15,46 +18,21 @@ import type {
   WorkoutTemplate,
 } from './types'
 
-const KEY = 'nutrition-tracker-v1'
-const VERSION = 4
-
-function emptyData(): AppData {
-  return {
-    version: VERSION,
-    settings: { ...DEFAULT_SETTINGS },
-    customExercises: [],
-    days: {},
-    workoutTemplates: [],
-    restSec: {},
-    // dữ liệu ăn uống bản cũ, xem `LegacyFoodData`
-    customFoods: [],
-    templates: [],
-    lastAmounts: {},
-    lastCosts: {},
-    recent: {},
-  }
-}
-
-/**
- * Bù các trường còn thiếu. Dữ liệu từ máy này, file backup hay Supabase đều có thể
- * do bản cũ ghi, chưa có cài đặt mới thêm — thiếu thì lấy mặc định.
- */
-function complete(d: Partial<AppData>): AppData {
-  return {
-    ...emptyData(),
-    ...d,
-    version: VERSION,
-    settings: { ...DEFAULT_SETTINGS, ...(d.settings ?? {}) },
-  }
-}
+export const DATA_KEY = 'nutrition-tracker-v1'
 
 function load(): AppData {
+  let raw: string | null = null
   try {
-    const raw = localStorage.getItem(KEY)
-    if (!raw) return emptyData()
-    return complete(JSON.parse(raw) as Partial<AppData>)
+    raw = localStorage.getItem(DATA_KEY)
   } catch {
-    // Corrupt storage must not brick the app — start clean rather than crash.
+    // trình duyệt chặn bộ nhớ: chạy tạm trên RAM, lần ghi đầu tiên sẽ báo lỗi
+  }
+  if (!raw) return emptyData()
+  try {
+    return readAppData(JSON.parse(raw))
+  } catch {
+    // Đọc không ra thì app vẫn mở được, nhưng bản gốc trên máy phải còn nguyên.
+    setUnreadable(true)
     return emptyData()
   }
 }
@@ -73,11 +51,7 @@ const commitListeners = new Set<CommitListener>()
 function commit(next: AppData, origin: CommitOrigin = 'local') {
   const prev = data
   data = next
-  try {
-    localStorage.setItem(KEY, JSON.stringify(data))
-  } catch (err) {
-    console.error('Không lưu được dữ liệu', err)
-  }
+  if (!isUnreadable()) persist(DATA_KEY, JSON.stringify(data))
   commitListeners.forEach((l) => l(prev, next, origin))
   listeners.forEach((l) => l())
 }
@@ -95,7 +69,7 @@ export const store = {
   },
   /** Ghi dữ liệu kéo từ Supabase về — không kích hoạt đẩy ngược lên. */
   applyRemote(fn: (d: AppData) => AppData) {
-    commit(complete(fn(data)), 'remote')
+    commit(readAppData(fn(data)), 'remote')
   },
 }
 
@@ -104,6 +78,51 @@ function update(fn: (d: AppData) => AppData) {
 }
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
+
+// ---------------- giữ nguyên số của buổi cũ ----------------
+
+/** Sửa các entry thoả điều kiện; ngày không đổi giữ nguyên tham chiếu để khỏi đồng bộ thừa. */
+function mapLifts(d: AppData, fn: (e: LiftEntry, date: string) => LiftEntry): AppData {
+  let changed = false
+  const days = Object.fromEntries(
+    Object.entries(d.days).map(([date, day]) => {
+      const lifts = day.lifts?.map((e) => fn(e, date))
+      if (!lifts || lifts.every((e, i) => e === day.lifts![i])) return [date, day]
+      changed = true
+      return [date, { ...day, lifts }]
+    }),
+  )
+  return changed ? { ...d, days } : d
+}
+
+/**
+ * Bài sắp đổi cách tính (mỗi bên, từng tay, dụng cụ): ghi cách tính cũ vào các buổi
+ * trước hôm nay để tổng tạ của chúng đứng yên. Buổi hôm nay thì theo bản mới — thường
+ * là đang tập thì phát hiện đặt nhầm.
+ */
+function keepOldRules(d: AppData, id: string, next: Omit<Exercise, 'id'>, today: string): AppData {
+  const old = exerciseMap(d).get(id)
+  if (!old) return d
+  const rules = rulesOf(old)
+  if (JSON.stringify(rules) === JSON.stringify(rulesOf({ ...next, id }))) return d
+  return mapLifts(d, (e, date) =>
+    e.exerciseId === id && !e.rules && date < today ? { ...e, rules } : e,
+  )
+}
+
+/**
+ * Cân nặng sắp đổi: buổi thể trọng cũ chưa ghi cân nặng thì ghi lại số đang dùng. Buổi
+ * hôm nay lấy số mới, vì cân hôm nay là số đúng nhất cho buổi hôm nay.
+ */
+function keepOldWeight(d: AppData, nextKg: number, today: string): AppData {
+  const exById = exerciseMap(d)
+  return mapLifts(d, (e, date) => {
+    const ex = exById.get(e.exerciseId)
+    if (!ex || !isBodyweight(asLogged(ex, e))) return e
+    if (date === today) return e.bodyKg === nextKg ? e : { ...e, bodyKg: nextKg }
+    return e.bodyKg === undefined ? { ...e, bodyKg: d.settings.weightKg } : e
+  })
+}
 
 // ---------------- exercises ----------------
 
@@ -130,14 +149,14 @@ export function exerciseMap(d: AppData = data): Map<string, Exercise> {
   return new Map(allExercises(d).map((e) => [e.id, e]))
 }
 
-export function saveExercise(ex: Omit<Exercise, 'id'> & { id?: string }) {
+export function saveExercise(ex: Omit<Exercise, 'id'> & { id?: string }, today = dateKey()) {
   const id = ex.id ?? `ex-${uid()}`
   const isSeed = SEED_EXERCISES.some((s) => s.id === id)
   update((d) => {
     // Sửa quy ước kg của một bài đã xoá (mở từ buổi cũ) không làm bài sống lại.
     const deleted = (d.customExercises ?? []).find((e) => e.id === id)?.deleted
     return {
-      ...d,
+      ...keepOldRules(d, id, ex, today),
       customExercises: [
         ...(d.customExercises ?? []).filter((e) => e.id !== id),
         { ...ex, id, custom: !isSeed, ...(deleted ? { deleted } : {}) } as Exercise,
@@ -148,10 +167,11 @@ export function saveExercise(ex: Omit<Exercise, 'id'> & { id?: string }) {
 }
 
 /** Bỏ bản ghi đè để bài có sẵn quay về tên và thiết lập gốc. */
-export function resetExercise(id: string) {
-  if (!SEED_BY_ID.has(id)) return
+export function resetExercise(id: string, today = dateKey()) {
+  const seed = SEED_BY_ID.get(id)
+  if (!seed) return
   update((d) => ({
-    ...d,
+    ...keepOldRules(d, id, seed, today),
     customExercises: (d.customExercises ?? []).filter((e) => e.id !== id),
   }))
 }
@@ -270,6 +290,12 @@ export function setLiftEntry(date: string, exerciseId: string, sets: LiftSet[]) 
         }
       }
       const entry: LiftEntry = { id: uid(), exerciseId, sets: clean, ts: Date.now() }
+      const ex = exerciseMap(d).get(exerciseId)
+      if (ex && isBodyweight(ex)) {
+        // Ghi bù buổi cũ thì lấy số đo gần ngày đó nhất, không có mới dùng cân hiện tại.
+        const measured = date < dateKey() ? measuredWeight(d.days, date) : undefined
+        entry.bodyKg = measured ?? d.settings.weightKg
+      }
       return { ...day, lifts: [...lifts, entry], dayTypes: withLift(day.dayTypes) }
     }),
   )
@@ -486,26 +512,48 @@ export function deleteWorkoutTemplate(id: string) {
 
 // ---------------- settings ----------------
 
-export function setSettings(patch: Partial<AppData['settings']>) {
-  update((d) => ({ ...d, settings: { ...d.settings, ...patch } }))
+export function setSettings(patch: Partial<AppData['settings']>, today = dateKey()) {
+  update((d) => {
+    const kg = patch.weightKg
+    const base = kg !== undefined && kg !== d.settings.weightKg ? keepOldWeight(d, kg, today) : d
+    return { ...base, settings: { ...d.settings, ...patch } }
+  })
 }
 
 // ---------------- backup ----------------
 
 export function exportJSON(): string {
+  // Chưa đọc được bản trên máy thì thứ đáng giữ là bản gốc, không phải state trống.
+  const original = isUnreadable() ? localStorage.getItem(DATA_KEY) : null
+  if (original) return original
   return JSON.stringify(data, null, 2)
 }
 
+/** Nhận trọn file backup hoặc không nhận gì: lỗi ở đâu thì dữ liệu đang có vẫn nguyên. */
 export function importJSON(raw: string): { ok: true } | { ok: false; error: string } {
+  let parsed: unknown
   try {
-    const parsed = JSON.parse(raw) as Partial<AppData>
-    if (typeof parsed !== 'object' || parsed === null || !parsed.days) {
-      return { ok: false, error: 'File không đúng định dạng backup.' }
+    parsed = JSON.parse(raw)
+  } catch {
+    return { ok: false, error: 'File này không phải file backup của app.' }
+  }
+  const { days, version } = (parsed ?? {}) as Partial<AppData>
+  if (!days) return { ok: false, error: 'File này không phải file backup của app.' }
+  if (typeof version === 'number' && version > DATA_VERSION) {
+    return { ok: false, error: 'Backup này từ bản app mới hơn. Hãy cập nhật app rồi nạp lại.' }
+  }
+  try {
+    const next = readAppData(parsed)
+    if (!persist(DATA_KEY, JSON.stringify(next), false)) {
+      return { ok: false, error: 'Bộ nhớ không đủ để nạp backup. Dữ liệu hiện tại vẫn giữ nguyên.' }
     }
-    commit(complete(parsed))
+    replaceAll(next)
     return { ok: true }
   } catch (err) {
-    return { ok: false, error: `Không đọc được file: ${(err as Error).message}` }
+    return {
+      ok: false,
+      error: `Không nạp được backup: ${(err as Error).message}. Dữ liệu hiện tại vẫn giữ nguyên.`,
+    }
   }
 }
 
@@ -520,6 +568,7 @@ export function downloadBackup() {
 }
 
 export function resetAll() {
+  setUnreadable(false)
   commit(emptyData())
 }
 
@@ -528,7 +577,11 @@ export function resetAll() {
  * dựng 7 ngày qua API từng-hành-động sẽ là hơn trăm lần ghi localStorage liên tiếp.
  */
 export function replaceAll(next: AppData) {
-  commit(complete(next))
+  const clean = readAppData(next)
+  // Những gì lỡ nhập lúc chưa đọc được dữ liệu không phải là ngày bị xoá cần đồng bộ.
+  if (isUnreadable()) data = emptyData()
+  setUnreadable(false)
+  commit(clean)
 }
 
 /** State rỗng để dựng dữ liệu mẫu từ đầu mà không phải nhân bản `emptyData`. */

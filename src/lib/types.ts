@@ -130,11 +130,21 @@ export interface LiftSet {
   drops?: LiftDrop[]
 }
 
+/** Phần thiết lập của bài quyết định volume: kg và rep ghi được đọc thế nào. */
+export type LiftRules = { gear: LiftGear; perSide: boolean; unilateral: boolean }
+
 export interface LiftEntry {
   id: string
   exerciseId: string
   sets: LiftSet[]
   ts: number
+  /**
+   * Cách tính của bài LÚC TẬP. Chỉ được ghi khi người dùng đổi thiết lập của bài sau
+   * đó, để tổng tạ của buổi cũ không đổi theo. Không có = vẫn tính như bài hiện tại.
+   */
+  rules?: LiftRules
+  /** cân nặng lúc tập, cho bài thể trọng — cân lại sau này không đổi volume buổi cũ */
+  bodyKg?: number
 }
 
 export interface DayLog {

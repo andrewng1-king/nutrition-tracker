@@ -57,6 +57,8 @@ src/
   lib/setRows.ts         dòng nhập set: tick, set chờ lưu, dựng từ log / kế hoạch / lần trước
   lib/draft.ts           bản nháp ô nhập set, sống qua lúc app bị tắt
   lib/rest.ts            đồng hồ nghỉ giữa set
+  lib/readData.ts        đọc & kiểm tra dữ liệu từ máy, backup, Supabase
+  lib/persistence.ts     ghi localStorage, báo khi không lưu / không đọc được
   lib/sync.ts            đồng bộ Supabase + đăng nhập bằng mã email
   lib/syncCore.ts        phần logic thuần của đồng bộ (gộp ngày, giải xung đột)
   lib/format.ts          định dạng tiếng Việt, tìm kiếm không dấu
@@ -115,6 +117,15 @@ Kcal đốt ước tính theo `km × kg × 1.03`.
 Font là **Be Vietnam Pro**, không phải Instrument Sans như bản tham chiếu: Instrument Sans
 không có khối U+1EA0–U+1EF1 (ạ ế ộ ữ ậ ị…), chữ tiếng Việt sẽ rơi sang font hệ thống ngay
 giữa từ. Be Vietnam Pro cùng kiểu geometric sans và phủ đủ tiếng Việt.
+
+## Giữ an toàn cho dữ liệu
+
+- **Số cũ đứng yên**: đổi cách tính của một bài (mỗi bên, từng tay, dụng cụ) hay cân lại chỉ áp dụng
+  từ hôm nay. Buổi trước giữ cách tính và cân nặng lúc tập, ghi trong `LiftEntry.rules` / `bodyKg`.
+- **Không lưu được** (bộ nhớ đầy): app báo ngay ở đầu màn, cho thử lưu lại hoặc tải backup.
+- **Không đọc được dữ liệu trên máy**: bản gốc không bị ghi đè, đồng bộ tạm dừng; nạp backup hoặc lấy
+  lại từ tài khoản.
+- **Backup** được kiểm tra hết trước khi thay dữ liệu đang có; file hỏng thì không đổi gì.
 
 ## Quy ước dữ liệu
 

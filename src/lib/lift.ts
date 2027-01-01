@@ -8,6 +8,7 @@ import type {
   LiftGear,
   LiftGroup,
   LiftMode,
+  LiftRules,
   LiftSet,
   PlanItem,
   WorkoutTemplate,
@@ -59,8 +60,21 @@ export function setVolume(ex: Exercise, s: LiftSet, bodyKg = 0): number {
   return total * repFactor(ex)
 }
 
+export const rulesOf = (ex: Exercise): LiftRules => ({
+  gear: ex.gear,
+  perSide: Boolean(ex.perSide),
+  unilateral: Boolean(ex.unilateral),
+})
+
+/** Bài nhìn theo thiết lập lúc tập entry này, xem `LiftEntry.rules`. */
+export function asLogged(ex: Exercise, e: Pick<LiftEntry, 'rules'> | undefined): Exercise {
+  return e?.rules ? { ...ex, ...e.rules } : ex
+}
+
+/** `bodyKg` chỉ dùng cho entry chưa ghi cân nặng lúc tập. */
 export function entryVolume(ex: Exercise, e: LiftEntry, bodyKg = 0): number {
-  return e.sets.reduce((sum, s) => sum + setVolume(ex, s, bodyKg), 0)
+  const logged = asLogged(ex, e)
+  return e.sets.reduce((sum, s) => sum + setVolume(logged, s, e.bodyKg ?? bodyKg), 0)
 }
 
 /** Rep của một set, gồm cả rep ở các nấc dropset. */
@@ -121,8 +135,13 @@ export function reliableE1rm(s: LiftSet): boolean {
   return s.reps > 0 && s.reps <= 12
 }
 
+/**
+ * 1RM dùng để so buổi này với buổi kia nên mọi buổi lấy CÙNG một cân nặng, cố ý bỏ qua
+ * `e.bodyKg`: tăng 2 kg mà vẫn hít xà 10 cái thì không phải kỷ lục mới.
+ */
 export function bestE1rm(ex: Exercise, e: LiftEntry, bodyKg = 0): number {
-  return e.sets.reduce((best, s) => Math.max(best, e1rm(ex, s, bodyKg)), 0)
+  const logged = asLogged(ex, e)
+  return e.sets.reduce((best, s) => Math.max(best, e1rm(logged, s, bodyKg)), 0)
 }
 
 /** "22 kg/bên × 10", hoặc "tay không × 12" cho bài thể trọng */
@@ -238,14 +257,13 @@ export function lastSetsFor(
   data: AppData,
   exerciseId: string,
   before: string,
-): { date: string; sets: LiftSet[] } | undefined {
+): { date: string; sets: LiftSet[]; rules?: LiftRules } | undefined {
   const dates = liftDates(data).filter((d) => d < before)
   for (let i = dates.length - 1; i >= 0; i--) {
     const date = dates[i]
-    const sets = (data.days[date]?.lifts ?? [])
-      .filter((e) => e.exerciseId === exerciseId)
-      .flatMap((e) => e.sets)
-    if (sets.length > 0) return { date, sets }
+    const entries = (data.days[date]?.lifts ?? []).filter((e) => e.exerciseId === exerciseId)
+    const sets = entries.flatMap((e) => e.sets)
+    if (sets.length > 0) return { date, sets, rules: entries[0].rules }
   }
   return undefined
 }
