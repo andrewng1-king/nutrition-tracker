@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { dateKey } from '../lib/macros'
+import { dateKey } from '../lib/dates'
 import type { LiftMode } from '../lib/types'
 import { SessionSummary } from './FinishSession'
 import { Popup } from './Popup'

@@ -1,55 +1,3 @@
-export type FoodGroup = 'good' | 'moderate' | 'limit'
-
-export type FoodCategory =
-  | 'protein'
-  | 'trung'
-  | 'tinhbot'
-  | 'snack'
-  | 'anngoai'
-  | 'khac'
-
-/**
- * Macro numbers are always stated *per servingSize servingUnit*.
- * Per-100g foods: servingSize 100, servingUnit 'g'.
- * Per-piece foods: servingSize 1, servingUnit 'quả' | 'ổ' | 'muỗng' | 'phần'.
- */
-export interface Food {
-  id: string
-  name: string
-  category: FoodCategory
-  group?: FoodGroup
-  servingSize: number
-  servingUnit: string
-  kcal: number
-  protein: number
-  fat: number
-  carb: number
-  addedSugar?: number
-  /** true for user-created foods (editable / deletable) */
-  custom?: boolean
-  /** wide error bar — món ăn ngoài, ước tính ±10-15% */
-  estimate?: boolean
-  note?: string
-  /** giá tham khảo cho servingSize, VND — điền sẵn khi log */
-  cost?: number
-}
-
-export type MealSlot = 'sang' | 'trua' | 'toi' | 'snack'
-
-export interface Entry {
-  id: string
-  foodId: string
-  /** in `servingUnit` of the food — grams, or number of pieces */
-  amount: number
-  meal: MealSlot
-  ts: number
-  /** teaspoons of oil added while cooking: +5g fat, +45 kcal each */
-  oilTsp?: number
-  cheat?: boolean
-  /** chi phí thực tế của phần này, VND — nhập tay */
-  cost?: number
-}
-
 export interface RunLog {
   distanceKm: number
   durationSec: number
@@ -62,7 +10,7 @@ export interface RunLog {
 
 /**
  * Đi bộ dốc trên máy chạy, thường làm ngay sau buổi tạ. Ba con số đọc trên
- * màn hình máy; kcal là phần NET tính lúc lưu, cộng thẳng vào target như chạy bộ.
+ * màn hình máy; kcal là phần NET tính lúc lưu.
  */
 export interface WalkLog {
   minutes: number
@@ -121,7 +69,7 @@ export type LiftMode = 'gym' | 'calisthenic'
 
 /**
  * Nhãn ngày, chọn cộng dồn được. 'rest' loại trừ hai cái kia.
- * Quyết định phần calo cộng/trừ vào target, và huy hiệu ở màn Lịch sử.
+ * Quyết định thẻ buổi tập nào mở ở màn Hôm nay, và huy hiệu ở màn Lịch sử.
  */
 export type DayType = 'run' | 'lift' | 'rest'
 
@@ -186,21 +134,24 @@ export interface LiftEntry {
 export interface DayLog {
   /** YYYY-MM-DD, local time */
   date: string
-  entries: Entry[]
+  /**
+   * Log bữa ăn của bản cũ. App không đọc nữa nhưng vẫn giữ nguyên để không xoá mất
+   * dữ liệu, và luôn ghi mảng này để máy còn chạy bản cũ đồng bộ về không bị lỗi.
+   */
+  entries: unknown[]
   /** overrides the weekday default (T3 + CN are run days) — thay bằng `dayTypes` */
   isRunDay?: boolean
   /** nhãn ngày người dùng tự chọn; không có thì suy ra từ lịch tuần + log thực tế */
   dayTypes?: DayType[]
   run?: RunLog
-  /** đi bộ dốc sau buổi tạ — kcal cộng vào target bất kể nhãn ngày */
+  /** đi bộ dốc sau buổi tạ */
   walk?: WalkLog
   /**
-   * Ngày chạy có kèm calisthenic — "Turbo". Thuần nhãn hiển thị: phần calo của
-   * buổi thể trọng đã nằm trong nhãn `lift`, cộng thêm ở đây là tính hai lần.
+   * Ngày chạy có kèm calisthenic — "Turbo". Thuần nhãn hiển thị.
    * Tắt nhãn `run` thì cờ này bị xoá theo.
    */
   turbo?: boolean
-  /** buổi tạ trong ngày — cố tình KHÔNG cộng kcal vào target, xem lib/lift.ts */
+  /** buổi tạ / calisthenic trong ngày */
   lifts?: LiftEntry[]
   /**
    * Kế hoạch buổi tập: bài và set mục tiêu lấy từ lần trước hoặc buổi mẫu. Nằm
@@ -218,13 +169,6 @@ export interface DayLog {
   weightKg?: number
   waistCm?: number
   note?: string
-}
-
-export interface Template {
-  id: string
-  name: string
-  meal?: MealSlot
-  items: { foodId: string; amount: number; oilTsp?: number }[]
 }
 
 export interface PlanItem {
@@ -246,63 +190,32 @@ export interface WorkoutTemplate {
   items: { exerciseId: string; sets: number }[]
 }
 
-export interface Macros {
-  kcal: number
-  protein: number
-  fat: number
-  carb: number
-  addedSugar: number
-}
-
-export interface Targets {
-  kcalMin: number
-  kcalMax: number
-  protein: number
-  fat: number
-  fatMin: number
-  carb: number
-  carbMin: number
-  addedSugarMax: number
-  kcalFloor: number
-}
-
-export type WarningLevel = 'warn' | 'ok'
-
-export interface StatusWarning {
-  key: 'protein' | 'fat' | 'kcal' | 'carb' | 'sugar'
-  level: WarningLevel
-  message: string
-  /** how much of the macro is still missing, if applicable */
-  deficit?: number
-}
-
 export interface Settings {
+  /** dùng để ước tính kcal đốt và volume bài thể trọng */
   weightKg: number
-  /** g protein per kg bodyweight — target auto-scales with weight */
-  proteinPerKg: number
   runDayWeekdays: number[]
-  runDayExtraKcal: number
-  /** kcal NET một buổi tạ ~60 phút đốt được — nhỏ hơn số đồng hồ báo rất nhiều */
-  gymBurnKcal: number
-  /** số buổi tạ mỗi tuần mà TDEE đã tính sẵn — dùng để khỏi cộng hai lần */
-  gymSessionsPerWeek: number
 }
 
-export interface AppData {
+/**
+ * Dữ liệu ăn uống của bản cũ. App không còn đọc hay sửa, chỉ mang theo nguyên vẹn
+ * qua lưu máy / backup / đồng bộ: dòng `app_state` trên Supabase được ghi đè cả
+ * cục, bỏ các trường này đi là xoá mất dữ liệu cũ của người dùng.
+ */
+export interface LegacyFoodData {
+  customFoods: { id: string }[]
+  templates: { id: string }[]
+  lastAmounts: Record<string, number>
+  lastCosts: Record<string, number>
+  recent: Record<string, number>
+}
+
+export interface AppData extends LegacyFoodData {
   version: number
   settings: Settings
-  customFoods: Food[]
   /** bài tập tự thêm, hoặc bản ghi đè tên/thiết lập của bài có sẵn */
   customExercises: Exercise[]
   days: Record<string, DayLog>
-  templates: Template[]
   workoutTemplates: WorkoutTemplate[]
-  /** foodId -> last amount used, powers one-tap defaults */
-  lastAmounts: Record<string, number>
-  /** foodId -> giá mỗi 1 đơn vị amount (VND), để lần sau điền sẵn tiền */
-  lastCosts: Record<string, number>
-  /** foodId -> last time logged, powers the "Gần đây" list */
-  recent: Record<string, number>
   /** exerciseId -> giây nghỉ giữa set, nhớ theo lần chỉnh −/+ gần nhất của bài đó */
   restSec: Record<string, number>
 }

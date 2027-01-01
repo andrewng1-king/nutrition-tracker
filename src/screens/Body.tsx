@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { dayLabel, lastNDays, n, shortDate } from '../lib/format'
 import { useData } from '../lib/hooks'
-import { dateKey } from '../lib/macros'
+import { dateKey } from '../lib/dates'
 import { getDay, setDayField, setSettings } from '../lib/storage'
 import type { AppData } from '../lib/types'
 
@@ -32,7 +32,7 @@ export function Body() {
     const w = weight.trim() === '' ? undefined : Number(weight)
     const c = waist.trim() === '' ? undefined : Number(waist)
     setDayField(today, { weightKg: w, waistCm: c })
-    // Target protein bám theo cân nặng (~2.3 g/kg) — cập nhật luôn khi cân.
+    // kcal đốt và volume bài thể trọng tính theo cân nặng — cập nhật luôn khi cân.
     if (typeof w === 'number' && w > 0) setSettings({ weightKg: w })
   }
 
@@ -90,8 +90,8 @@ export function Body() {
         </button>
       </div>
 
-      <Trend title="Vòng eo" unit="cm" points={waists} color="var(--protein)" digits={1} />
-      <Trend title="Cân nặng" unit="kg" points={weights} color="var(--carb)" digits={1} />
+      <Trend title="Vòng eo" unit="cm" points={waists} color="var(--blue)" digits={1} />
+      <Trend title="Cân nặng" unit="kg" points={weights} color="var(--green)" digits={1} />
 
       <div className="card">
         <p className="muted" style={{ margin: 0 }}>

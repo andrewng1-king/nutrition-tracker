@@ -7,16 +7,10 @@ interface Props {
   onClose: () => void
   children: ReactNode
   action?: ReactNode
-  /**
-   * 'full' khoá chiều cao ở 92dvh thay vì co theo nội dung. Dùng cho sheet có ô
-   * tìm kiếm: danh sách lọc dần làm sheet tụt xuống, bàn phím bật lên là che mất
-   * chính ô đang gõ. Chiều cao cố định thì ô tìm kiếm đứng yên một chỗ.
-   */
-  size?: 'auto' | 'full'
 }
 
 /** Gắn vào `body` như `Popup` — vuốt trên nền mờ không được cuộn trang phía sau. */
-export function Sheet({ title, onClose, children, action, size = 'auto' }: Props) {
+export function Sheet({ title, onClose, children, action }: Props) {
   useOverlay(onClose)
 
   return createPortal(
@@ -27,7 +21,7 @@ export function Sheet({ title, onClose, children, action, size = 'auto' }: Props
       }}
     >
       <div
-        className={`sheet${size === 'full' ? ' sheet-full' : ''}`}
+        className="sheet"
         role="dialog"
         aria-modal="true"
         aria-label={title}

@@ -8,7 +8,7 @@ import { Popup } from './Popup'
 
 /**
  * Nút công cụ để thử app: nạp một tuần dữ liệu giả rồi đi xem các màn hình tổng
- * hợp (tuần, chi tiêu, tiến bộ sức nâng, lịch sử) có chạy đúng không.
+ * hợp (tiến bộ sức nâng, buổi chạy, lịch sử) có chạy đúng không.
  *
  * Nạp mẫu GHI ĐÈ dữ liệu thật, nên luôn hỏi lại một lần trước khi ghi.
  */
@@ -80,8 +80,8 @@ function DevSheet({
       {confirm === null && (
         <>
           <p className="dim" style={{ margin: 0, textAlign: 'center' }}>
-            Nạp 7 ngày gần nhất ({shortDate(range[0])} → {dayLabel(range[6])}) với bữa ăn,
-            tiền ăn, buổi chạy, buổi gym và calisthenic ngẫu nhiên — mỗi ngày một kiểu, để
+            Nạp 7 ngày gần nhất ({shortDate(range[0])} → {dayLabel(range[6])}) với buổi
+            chạy, buổi gym, calisthenic và số đo ngẫu nhiên — mỗi ngày một kiểu, để
             xem các màn tổng hợp chạy ra sao.
           </p>
           <button className="btn primary full" onClick={() => setConfirm('seed')}>
@@ -98,7 +98,7 @@ function DevSheet({
 
       {confirm === 'seed' && (
         <Confirm
-          text={`Dữ liệu mẫu sẽ GHI ĐÈ toàn bộ dữ liệu hiện có (món tự thêm, bài tập tự thêm, mọi ngày đã log). Không hoàn tác được.${synced}`}
+          text={`Dữ liệu mẫu sẽ GHI ĐÈ toàn bộ dữ liệu hiện có (bài tập tự thêm, mọi ngày đã log, cả dữ liệu ăn uống cũ). Không hoàn tác được.${synced}`}
           cta="Ghi đè và nạp mẫu"
           onYes={onSeed}
           onNo={() => setConfirm(null)}

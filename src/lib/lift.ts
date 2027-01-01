@@ -1,4 +1,4 @@
-import { dateKey } from './macros'
+import { dateKey } from './dates'
 import { sessionGroups } from './muscles'
 import type {
   AppData,
@@ -25,19 +25,6 @@ export const GEAR_LABELS: Record<LiftGear, string> = {
 export function isBodyweight(ex: Exercise): boolean {
   return ex.gear === 'body'
 }
-
-/*
- * Buổi tạ KHÔNG cộng nguyên số kcal đốt được vào target.
- * TDEE 2600 trong spec đã gồm 4-5 buổi gym/tuần (activity multiplier), nên cộng
- * cả 200 kcal là tính hai lần và ăn mòn deficit 10-15%. Chỉ phần vượt trung bình
- * tuần được cộng (~+71), còn ngày không tập bị trừ lại phần đã tính dư (~−129) —
- * xem `computeAdjust` trong lib/macros.ts. Cả tuần bù trừ về đúng mốc cũ.
- *
- * Số set và mức tạ ở đây KHÔNG đổi con số calo đó: buổi tạ 60 phút ở 60kg đốt
- * ~150-250 kcal net, chênh lệch giữa các buổi (~±60 kcal) nhỏ hơn sai số ước
- * lượng khẩu phần (±10% của 2300 kcal ≈ ±230 kcal). Chạy bộ là ngoại lệ có lý do:
- * 5km và 10km chênh ~310 kcal, vượt hẳn ngưỡng nhiễu.
- */
 
 /** Số nhập là mỗi bên thì tải thật gấp đôi. */
 export function sideFactor(ex: Exercise): number {

@@ -1,4 +1,4 @@
-# Cài Supabase cho Nutrition Tracker
+# Cài Supabase cho Fitness Tracker
 
 Làm một lần, khoảng 10 phút. Xong thì dữ liệu được đồng bộ lên Supabase, dùng được trên nhiều
 máy, và bản nháp buổi tập đang gõ dở không mất khi app bị tắt.
@@ -136,7 +136,7 @@ cũng không tạo được tài khoản và dùng hết quota miễn phí của
 - App kéo dữ liệu về khi mở app, khi quay lại app, khi có mạng lại, và mỗi 90 giây lúc đang mở.
   Ẩn app thì đẩy lên ngay, phòng khi điện thoại tắt app.
 - `days`: mỗi ngày một dòng. Hai máy cùng sửa một ngày thì **bản sửa sau cùng thắng**.
-- `app_state`: cài đặt, món tự thêm, bài tự thêm, mẫu bữa ăn, buổi tập mẫu.
+- `app_state`: cài đặt, bài tự thêm, buổi tập mẫu (và dữ liệu ăn uống của bản cũ, giữ nguyên).
 - `drafts`: các ô nhập set đang gõ dở. Mở app lên mà còn nháp từ lần trước thì app hỏi
   *"Bạn đang tập dở …, tiếp tục không?"*.
 - Đăng xuất chỉ ngắt đồng bộ, dữ liệu trên máy giữ nguyên.

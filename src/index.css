@@ -36,22 +36,20 @@
   --accent-soft: #a8ee32;
   --on-accent: #0d1406;
 
-  /* thang trạng thái: thiếu -> đủ */
-  --level-1: #ff5f64;
+  /* mức cảnh báo nhẹ: cam, vàng */
   --level-2: #ff8a3d;
   --level-3: #ffd23d;
-  --level-4: #a8ee32;
 
-  /* màu nhận diện nhóm chất — chỉ dùng cho icon, vòng vẫn tô theo trạng thái */
-  --kcal: #ff8a3d;
-  --protein: #5aa9ff;
-  --fat: #ffb020;
-  --carb: #35d07f;
-  --sugar: #c084fc;
+  /* màu nhận diện: nhóm cơ, loại ngày, biểu đồ */
+  --orange: #ff8a3d;
+  --blue: #5aa9ff;
+  --amber: #ffb020;
+  --green: #35d07f;
+  --purple: #c084fc;
   --warn: #ff5f64;
   --ok: #a8ee32;
 
-  /* nhóm cơ chưa có màu mượn từ nhóm chất ở trên */
+  /* nhóm cơ chưa có màu ở trên */
   --m-biceps: #2dd4bf;
   --m-triceps: #f472b6;
   --m-forearm: #d4a373;
@@ -63,7 +61,6 @@
   --r: 24px;
   --r-sm: 16px;
   --tap: 46px;
-  --ring-scale: 1;
   --pad: 14px;
   --card-pad: 16px;
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -164,7 +161,7 @@ input[type='number']::-webkit-inner-spin-button {
     transparent 70%
   );
   background-repeat: no-repeat;
-  /* tabbar + FAB clearance, so the last card never sits under either */
+  /* tabbar + dev button clearance, so the last card never sits under either */
   padding-bottom: calc(146px + var(--safe-b));
 }
 
@@ -461,9 +458,9 @@ input[type='number']::-webkit-inner-spin-button {
   background: color-mix(in srgb, var(--ok) 14%, transparent);
 }
 .badge.moderate {
-  color: var(--fat);
-  border-color: color-mix(in srgb, var(--fat) 45%, transparent);
-  background: color-mix(in srgb, var(--fat) 14%, transparent);
+  color: var(--amber);
+  border-color: color-mix(in srgb, var(--amber) 45%, transparent);
+  background: color-mix(in srgb, var(--amber) 14%, transparent);
 }
 .badge.limit {
   color: var(--level-2);
@@ -471,9 +468,9 @@ input[type='number']::-webkit-inner-spin-button {
   background: color-mix(in srgb, var(--level-2) 14%, transparent);
 }
 .badge.run {
-  color: var(--protein);
-  border-color: color-mix(in srgb, var(--protein) 40%, transparent);
-  background: color-mix(in srgb, var(--protein) 14%, transparent);
+  color: var(--blue);
+  border-color: color-mix(in srgb, var(--blue) 40%, transparent);
+  background: color-mix(in srgb, var(--blue) 14%, transparent);
 }
 .badge.est {
   color: var(--muted);
@@ -502,212 +499,11 @@ input[type='number']::-webkit-inner-spin-button {
   background: var(--surface-2);
 }
 
-/* ---------- rings ---------- */
-
-.ring-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: calc(var(--ring) * var(--ring-scale));
-  height: calc(var(--ring) * var(--ring-scale));
-}
-
-.ring svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  transform: rotate(-90deg);
-}
-
-.ring-track {
-  fill: none;
-  stroke: color-mix(in srgb, currentColor 14%, transparent);
-}
-
-.card.ink .ring-track {
-  stroke: rgba(255, 255, 255, 0.1);
-}
-
-.ring-arc {
-  fill: none;
-  stroke-linecap: round;
-  transition: stroke-dashoffset 0.45s cubic-bezier(0.3, 0.9, 0.3, 1);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .ring-arc {
-    transition: none;
-  }
   .sheet,
   .backdrop {
     animation: none;
   }
-}
-
-.ring-center {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  line-height: 1.05;
-}
-
-.hero-ring {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-/* Số kcal: cỡ chữ do JS chọn theo số chữ số, ở đây chỉ chốt trần cho máy hẹp */
-.hero-value {
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  max-width: 100%;
-  color: var(--text);
-}
-
-.hero-unit {
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
-  margin-top: 2px;
-}
-
-.hero-goal {
-  /* dải target không được ngắt giữa chừng — 320px thì thu nhỏ chứ không xuống dòng */
-  font-size: clamp(16px, 5.4vw, 20px);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  margin-top: 2px;
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0 5px;
-}
-
-.hero-goal > span {
-  white-space: nowrap;
-}
-
-.hero-goal i {
-  font-style: normal;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.hero-left {
-  margin-top: 3px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--lime);
-}
-
-.hero-left.over {
-  color: var(--level-1);
-}
-
-.mini-rings {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-top: 16px;
-}
-
-/* Vòng nhỏ bấm được: icon nhóm chất + số/target, không thêm chữ nào khác */
-.mini-ring {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 2px;
-  border-radius: var(--r-sm);
-  border: 1px solid transparent;
-  width: 100%;
-  min-width: 0;
-}
-
-/* Chất còn thiếu KHÔNG đóng khung đỏ nữa: bản thân vòng đã đỏ/cam theo mức thiếu,
-   thêm khung nữa là báo động hai lần cho cùng một thông tin. Ô vẫn bấm được. */
-.mini-ring[data-alert='true'] {
-  border-color: transparent;
-  background: none;
-}
-
-.mini-name {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--text);
-}
-
-.mini-ico {
-  width: 14px;
-  height: 14px;
-  flex: none;
-  color: var(--tint);
-}
-
-.mini-val {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.card.ink .mini-name {
-  color: var(--on-ink);
-}
-
-.card.ink .mini-val,
-.card.ink .hero-unit,
-.card.ink .hero-goal i {
-  color: var(--on-ink-dim);
-}
-
-/* Tách cung "vượt" khỏi cung nền cùng bán kính bằng một viền nền mảnh phía sau. */
-.ring-over-edge {
-  stroke: var(--surface);
-}
-
-.card.ink .ring-over-edge {
-  stroke: var(--ink);
-}
-
-/* ---------- notice ---------- */
-
-.notice {
-  border-radius: var(--r-sm);
-  border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--line));
-  background: color-mix(in srgb, var(--warn) 10%, var(--surface));
-  padding: 14px;
-}
-
-.notice h4 {
-  margin: 0 0 4px;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.notice .risk {
-  margin: 10px 0 0;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--muted);
 }
 
 /* ---------- entries ---------- */
@@ -736,342 +532,12 @@ input[type='number']::-webkit-inner-spin-button {
   text-align: right;
 }
 
-.meal-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 2px;
-}
-
-/* Ô icon món — icon suy ra từ món, tô theo màu nhóm thực phẩm. */
-.food-ico {
-  width: 44px;
-  height: 44px;
-  border-radius: 13px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  background: color-mix(in srgb, var(--tint) 11%, var(--surface-2));
-  border: 1px solid color-mix(in srgb, var(--tint) 22%, transparent);
-  color: var(--tint);
-}
-
-.food-ico svg {
-  width: 24px;
-  height: 24px;
-  display: block;
-}
-
-.food-ico.sm {
-  width: 34px;
-  height: 34px;
-  border-radius: 11px;
-}
-
-.food-ico.sm svg {
-  width: 19px;
-  height: 19px;
-}
-
-/* ---------- màn Hôm nay: hai cột 5/5 ---------- */
+/* ---------- màn Hôm nay ---------- */
 
 /* Khoảng thở giữa tiêu đề ngày và phần số liệu — hai khối này thuộc hai tầng
    thông tin khác nhau, dính sát vào nhau đọc như một khối. */
 .today-head {
   margin-bottom: 10px;
-}
-
-/* Chi tiêu ăn uống bên trái, bốn bữa bên phải. Cột chia đôi đều: cả hai bên
-   đều là thứ phải liếc qua mỗi lần mở app, không bên nào phụ. */
-.today-split {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  align-items: start;
-}
-
-.today-split > * {
-  min-width: 0;
-}
-
-/* Vòng chi tiêu trong cột nửa màn hình: bỏ trần 260px cho nó lấp đầy cột, và
-   thu chữ ở giữa lại — lỗ vòng bây giờ chỉ rộng bằng nửa lúc ở thẻ full-width. */
-.today-split .spend-ring {
-  max-width: none;
-}
-
-.today-split .spend-total {
-  font-size: 17px;
-}
-
-.today-split .spend-cap {
-  font-size: 8px;
-  letter-spacing: 0.1em;
-}
-
-.today-split .spend-rows {
-  margin-top: 10px;
-  font-size: 12px;
-}
-
-.today-split .spend-row {
-  gap: 7px;
-  padding: 4px 0;
-}
-
-.today-split .spend-pct {
-  min-width: 34px;
-}
-
-.today-meals {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.meal-card {
-  padding: 12px;
-}
-
-.meal-card-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  text-align: left;
-  padding: 0;
-  min-height: 34px;
-}
-
-.meal-card-name {
-  display: block;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-.meal-card-kcal {
-  display: block;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--muted);
-}
-
-/* Phần trăm từng chất trong bữa: chữ tô đúng màu nhận diện của chất đó, giống
-   màu icon ở vòng macro — không cần chú thích riêng cho bảng màu. */
-.meal-pcts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  margin-top: 8px;
-}
-
-.meal-pct {
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--tint);
-}
-
-.meal-card-detail {
-  margin-top: 8px;
-  border-top: 1px solid var(--line);
-  padding-top: 4px;
-}
-
-.meal-card-cost {
-  margin-top: 10px;
-  font-size: 12.5px;
-}
-
-.meal-card .entry {
-  gap: 9px;
-  padding: 9px 0;
-  font-size: 13.5px;
-}
-
-.meal-card .entry-kcal {
-  font-size: 12.5px;
-}
-
-/* ---------- thẻ ví ---------- */
-
-/* Dựng như một chiếc thẻ ngân hàng: mặt tối, viền sáng mảnh ở mép trên bắt
-   sáng, logo app dập nổi. Đây là con số duy nhất người dùng mở tab Ví để xem. */
-.bankcard {
-  position: relative;
-  overflow: hidden;
-  border-radius: 22px;
-  padding: 18px 18px 16px;
-  color: var(--on-ink);
-  background:
-    radial-gradient(120% 130% at 8% -20%, rgba(200, 255, 77, 0.13), transparent 58%),
-    linear-gradient(158deg, #23271f 0%, #141813 46%, #0b0d0a 100%);
-  border: 1px solid #2c3128;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 14px 34px rgba(0, 0, 0, 0.5);
-}
-
-.bankcard-top {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin-bottom: 22px;
-}
-
-.bankcard-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  color: var(--lime);
-  background: rgba(200, 255, 77, 0.1);
-  box-shadow: inset 0 0 0 1px rgba(200, 255, 77, 0.24);
-}
-
-.bankcard-mark svg {
-  width: 18px;
-  height: 18px;
-  display: block;
-}
-
-.bankcard-brand {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--on-ink-dim);
-  flex: 1;
-  min-width: 0;
-}
-
-/* Chip vàng của thẻ — chi tiết duy nhất được phép "trang trí", vì nó là thứ
-   khiến khối này đọc ra là cái thẻ chứ không phải một cái card thường. */
-.bankcard-chip {
-  width: 30px;
-  height: 23px;
-  flex: none;
-  border-radius: 6px;
-  background: linear-gradient(140deg, #e7cf8b 0%, #b99a4e 55%, #8e7434 100%);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.28);
-  position: relative;
-}
-
-.bankcard-chip::after {
-  content: '';
-  position: absolute;
-  inset: 4px 6px;
-  border: 1px solid rgba(0, 0, 0, 0.3);
-  border-radius: 2px;
-}
-
-.bankcard-label {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--on-ink-dim);
-}
-
-.bankcard-amount {
-  font-size: clamp(30px, 9.4vw, 40px);
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 1.1;
-  margin-top: 2px;
-  white-space: nowrap;
-}
-
-.bankcard-amount-tail {
-  color: color-mix(in srgb, var(--on-ink-dim) 82%, transparent);
-}
-
-.bankcard-sub {
-  margin-top: 4px;
-  font-size: 12.5px;
-  color: var(--on-ink-dim);
-}
-
-.bankcard-foot {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-top: 20px;
-  padding-top: 14px;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
-}
-
-.bankcard-metric > :first-child {
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.bankcard-metric > :last-child {
-  font-size: 11px;
-  color: var(--on-ink-dim);
-}
-
-/* ---------- week chart ---------- */
-
-.week-chart {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 6px;
-  align-items: end;
-}
-
-.week-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  min-width: 0;
-}
-
-.week-val {
-  font-size: 10px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--dim);
-  white-space: nowrap;
-}
-
-.week-bar {
-  width: 100%;
-  max-width: 32px;
-  border-radius: 999px;
-  background: var(--surface-3);
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  align-items: flex-end;
-}
-
-.card.ink .week-bar {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.week-bar > i {
-  display: block;
-  width: 100%;
-  border-radius: 999px;
-}
-
-.week-day {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--dim);
-}
-
-.week-col[data-today='true'] .week-day {
-  color: var(--lime);
-  font-weight: 700;
 }
 
 /* ---------- thẻ ảnh nhóm cơ ---------- */
@@ -1533,6 +999,52 @@ input[type='number']::-webkit-inner-spin-button {
   }
 }
 
+/* ---------- chú thích & nhãn biểu đồ ---------- */
+
+.legend {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.legend-tag {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-tag b {
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.bar-val {
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--dim);
+  white-space: nowrap;
+}
+
+.bar-day {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--dim);
+}
+
 /* ---------- lifts ---------- */
 
 /* Bảng nhập set: set đang tập là thẻ lớn, các set khác gọn một dòng. Thẻ xếp ô kg
@@ -1632,7 +1144,7 @@ input[type='number']::-webkit-inner-spin-button {
   flex: none;
   width: 13px;
   height: 13px;
-  color: var(--fat);
+  color: var(--amber);
 }
 
 .set-check {
@@ -1734,7 +1246,7 @@ input[type='number']::-webkit-inner-spin-button {
   flex: none;
   width: 18px;
   height: 18px;
-  color: var(--fat);
+  color: var(--amber);
 }
 
 .drop-field {
@@ -1746,7 +1258,7 @@ input[type='number']::-webkit-inner-spin-button {
   gap: 4px;
   padding: 0 10px;
   border-radius: 10px;
-  border: 1px dashed color-mix(in srgb, var(--fat) 35%, var(--line));
+  border: 1px dashed color-mix(in srgb, var(--amber) 35%, var(--line));
 }
 
 .drop-field input {
@@ -1793,7 +1305,7 @@ input[type='number']::-webkit-inner-spin-button {
 .btn .drop-ico {
   width: 15px;
   height: 15px;
-  color: var(--fat);
+  color: var(--amber);
 }
 
 /* Kéo thả: dòng đang kéo chỉ còn số thứ tự và hai ô kg / rep, to hơn một chút,
@@ -2504,210 +2016,10 @@ input[type='number']::-webkit-inner-spin-button {
   font-size: 11px;
 }
 
-/* ---------- expenses ---------- */
-
-/* Số tiền VND dài, trong thẻ nửa màn hình phải co lại thay vì rớt dòng ký hiệu ₫ */
-.money {
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  font-size: clamp(16px, 5.2vw, 23px);
-  white-space: nowrap;
-}
-
-.spend-bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  height: 84px;
-}
-
-.spend-bar {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  position: relative;
-  padding: 0;
-}
-
-.spend-bar > i {
-  display: block;
-  width: 100%;
-  max-width: 16px;
-  border-radius: 999px;
-}
-
-/* gạch dưới đánh dấu hôm nay */
-.spend-bar > em {
-  position: absolute;
-  bottom: -5px;
-  width: 14px;
-  height: 2px;
-  border-radius: 999px;
-  background: var(--lime);
-}
-
-/* ---------- vòng chi tiêu ---------- */
-
-.spend-ring {
-  position: relative;
-  width: 100%;
-  max-width: 260px;
-  margin: 4px auto 0;
-}
-
-.spend-ring svg {
-  width: 100%;
-  display: block;
-}
-
-.spend-center {
-  position: absolute;
-  /* thụt vào bằng bề rộng vành: chữ chỉ được dùng phần lỗ giữa, không tràn ra
-     đè lên cung màu khi vòng bị co lại trong cột hẹp */
-  inset: 18%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  pointer-events: none;
-  text-align: center;
-}
-
-/* Vành mảnh nên lỗ giữa rộng — chữ ở giữa được phép lớn hơn trước. */
-.spend-cap {
-  font-size: 9.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  color: var(--dim);
-}
-
-.spend-total {
-  font-size: 21px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-}
-
-/* Danh sách bên dưới vòng: ô màu, tên bữa, số tiền, tỉ lệ — mỗi bữa một dòng
-   để cột tỉ lệ thẳng hàng, đọc nhanh hơn hàng chip cuốn dòng. */
-.spend-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 16px;
-}
-
-.spend-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  font-weight: 500;
-  padding: 5px 2px;
-}
-
-/* Tên bữa nhường chỗ cho số tiền: trong cột hẹp, số phải đọc được nguyên vẹn
-   còn tên thì cắt bớt cũng vẫn đoán ra. */
-.spend-row > .grow {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.spend-row .num {
-  white-space: nowrap;
-}
-
-.spend-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  flex: none;
-}
-
-.spend-pct {
-  min-width: 44px;
-  text-align: right;
-  font-weight: 700;
-}
-
-.spend-legend {
-  display: flex;
-  gap: 7px;
-  flex-wrap: wrap;
-  margin-top: 12px;
-}
-
-.spend-tag {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 5px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.spend-tag b {
-  font-weight: 700;
-  color: var(--muted);
-}
-
-.swatch {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex: none;
-}
-
-/* ---------- fab ---------- */
-
-.fab-stack {
-  position: fixed;
-  right: max(var(--pad), calc(50vw - 280px + var(--pad)));
-  bottom: calc(78px + var(--safe-b));
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.fab {
-  height: 54px;
-  padding: 0 22px;
-  border-radius: 999px;
-  background: var(--lime-2);
-  color: var(--on-lime);
-  font-weight: 700;
-  font-size: 16px;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  box-shadow: var(--shadow);
-}
-
-.fab.secondary {
-  width: 54px;
-  padding: 0;
-  justify-content: center;
-  background: var(--ink);
-  border: 1px solid var(--lime);
-  color: var(--lime);
-  box-shadow: var(--shadow);
-}
-
 /* ---------- nút công cụ thử nghiệm ---------- */
 
-/* Góc trái dưới, ngay trên thanh nav — đối xứng với FAB bên phải nhưng nhỏ và
-   xám hẳn: đây là nút dev, không được tranh chú ý với nút "Thêm món". */
+/* Góc trái dưới, ngay trên thanh nav — nhỏ và xám hẳn: đây là
+   nút dev, không được tranh chú ý với nội dung. */
 .dev-fab {
   position: fixed;
   left: max(var(--pad), calc(50vw - 280px + var(--pad)));
@@ -2855,26 +2167,6 @@ input[type='number']::-webkit-inner-spin-button {
   .popup {
     animation: none;
   }
-}
-
-/* Sheet có ô tìm kiếm: khoá chiều cao, không co theo số món còn lại sau khi lọc.
-   Sheet co lại thì bàn phím bật lên che mất chính ô đang gõ. `dvh` bám theo
-   viewport thật nên khi bàn phím mở, sheet thu vào đúng phần màn còn nhìn thấy. */
-.sheet-full {
-  height: 92dvh;
-}
-
-/* Thân sheet phải giãn hết chiều cao còn lại. Không có dòng này thì thân sheet chỉ
-   cao bằng nội dung, để hở một mảng trống ở đáy và `margin-top: auto` bên dưới
-   không có chỗ nào để đẩy nút xuống. */
-.sheet-full .sheet-body {
-  flex: 1;
-  min-height: 0;
-}
-
-/* Nút xác nhận nằm sát đáy sheet cố định, không trôi lơ lửng giữa khoảng trống */
-.sheet-full .sheet-cta {
-  margin-top: auto;
 }
 
 .sheet-head {
@@ -3292,33 +2584,6 @@ input[type='number']::-webkit-inner-spin-button {
   }
 }
 
-.amount {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.amount input {
-  text-align: center;
-  font-size: 28px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  padding: 10px;
-}
-
-.step {
-  width: 54px;
-  height: 54px;
-  flex: none;
-  border-radius: 16px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  font-size: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .spark {
   width: 100%;
   height: 68px;
@@ -3333,153 +2598,14 @@ input[type='number']::-webkit-inner-spin-button {
   padding: 22px 10px;
 }
 
-/* ---------- scan / verdict ---------- */
-
-.shot {
-  width: 100%;
-  border-radius: var(--r-sm);
-  display: block;
-  max-height: 220px;
-  object-fit: cover;
-  border: 1px solid var(--line);
-}
-
-.verdict {
-  border-radius: var(--r);
-  padding: 18px;
-  border: 1px solid;
-}
-
-.verdict h3 {
-  margin: 0;
-  font-size: 25px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-}
-
-.verdict.eat {
-  background: color-mix(in srgb, var(--ok) 12%, var(--surface));
-  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
-}
-.verdict.eat h3 {
-  color: var(--ok);
-}
-
-.verdict.careful {
-  background: color-mix(in srgb, var(--level-3) 12%, var(--surface));
-  border-color: color-mix(in srgb, var(--level-3) 45%, transparent);
-}
-.verdict.careful h3 {
-  color: var(--level-3);
-}
-
-.verdict.cheat {
-  background: color-mix(in srgb, var(--level-2) 12%, var(--surface));
-  border-color: color-mix(in srgb, var(--level-2) 45%, transparent);
-}
-.verdict.cheat h3 {
-  color: var(--level-2);
-}
-
-.verdict.skip {
-  background: color-mix(in srgb, var(--warn) 11%, var(--surface));
-  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
-}
-.verdict.skip h3 {
-  color: var(--warn);
-}
-
-.reasons {
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.reasons li {
-  display: flex;
-  gap: 8px;
-  font-size: 14px;
-  line-height: 1.4;
-  color: var(--text);
-}
-
-.reasons li::before {
-  content: '';
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.4;
-  margin-top: 8px;
-  flex: none;
-}
-
-.progress-line {
-  height: 7px;
-  border-radius: 999px;
-  background: var(--surface-3);
-  overflow: hidden;
-}
-
-.card.ink .progress-line {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.progress-line > i {
-  display: block;
-  height: 100%;
-  width: 100%;
-  transform-origin: left center;
-  background: var(--grad-lime);
-}
-
 /* ---------- adaptive: điện thoại là mặc định, càng hẹp càng co ---------- */
 
-/* iPhone SE / máy 360-390px: co padding, vòng và chữ tab */
+/* iPhone SE / máy 360-390px: co padding và chữ tab */
 @media (max-width: 400px) {
   :root {
     --pad: 11px;
     --card-pad: 13px;
     --r: 21px;
-    --ring-scale: 0.94;
-  }
-
-  .hero-ring {
-    gap: 12px;
-  }
-
-  .mini-rings {
-    gap: 5px;
-  }
-
-  .mini-name {
-    font-size: 10px;
-    gap: 3px;
-  }
-
-  .mini-ico {
-    width: 11px;
-    height: 11px;
-  }
-
-  .today-split {
-    gap: 8px;
-  }
-
-  .today-split .card {
-    padding: 12px;
-  }
-
-  .meal-card {
-    padding: 10px;
-  }
-
-  .mini-val {
-    font-size: 10px;
   }
 
   .tabbar button {
@@ -3492,17 +2618,8 @@ input[type='number']::-webkit-inner-spin-button {
   }
 }
 
-/* Máy rất hẹp (<=340px): 4 vòng nhỏ không còn đủ chỗ, xuống 2 hàng */
+/* Máy rất hẹp (<=340px): 4 con số không còn đủ chỗ, xuống 2 hàng */
 @media (max-width: 340px) {
-  :root {
-    --ring-scale: 0.88;
-  }
-
-  .mini-rings {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
-  }
-
   .grid4 {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -3510,10 +2627,6 @@ input[type='number']::-webkit-inner-spin-button {
 
 /* Điện thoại nằm ngang / màn thấp: thẻ HUD không nên chiếm hết chiều cao */
 @media (max-height: 620px) and (orientation: landscape) {
-  :root {
-    --ring-scale: 0.82;
-  }
-
   .screen {
     gap: 10px;
   }

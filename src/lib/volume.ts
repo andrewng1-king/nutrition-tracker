@@ -1,6 +1,6 @@
 import { shiftDate, weekday } from './format'
 import { entryVolume, liftDates } from './lift'
-import { dateKey, parseDateKey } from './macros'
+import { dateKey, parseDateKey } from './dates'
 import { LIFT_GROUPS, splitBySub, type SubKey } from './muscles'
 import type { AppData, Exercise, LiftGroup, LiftMode } from './types'
 

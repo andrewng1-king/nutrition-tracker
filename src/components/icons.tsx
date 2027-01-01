@@ -29,15 +29,6 @@ export function IconHistory({ className }: Props) {
   )
 }
 
-export function IconFoods({ className }: Props) {
-  return (
-    <svg {...base} className={className}>
-      <path d="M6 3v7a2.6 2.6 0 0 0 5.2 0V3M8.6 10.2V21" />
-      <path d="M17.6 21v-7.4c1.4-.5 2.4-2 2.4-4.2C20 6.3 19 3.6 17.6 3c-1.4.6-2.4 3.3-2.4 6.4 0 2.2 1 3.7 2.4 4.2Z" />
-    </svg>
-  )
-}
-
 export function IconBody({ className }: Props) {
   return (
     <svg {...base} className={className}>
@@ -53,25 +44,6 @@ export function IconSettings({ className }: Props) {
       <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
       <circle cx="16" cy="7" r="2.4" />
       <circle cx="8" cy="17" r="2.4" />
-    </svg>
-  )
-}
-
-export function IconWallet({ className }: Props) {
-  return (
-    <svg {...base} className={className}>
-      <path d="M3.4 8.2a2 2 0 0 1 2-2h11.2a2 2 0 0 1 2 2v.6" />
-      <rect x="3.4" y="8.2" width="17.2" height="11.4" rx="2.6" />
-      <path d="M20.6 12.4h-3.3a1.9 1.9 0 0 0 0 3.8h3.3" />
-    </svg>
-  )
-}
-
-export function IconCamera({ className }: Props) {
-  return (
-    <svg {...base} className={className} width="22" height="22">
-      <path d="M3.5 8.5A2 2 0 0 1 5.5 6.5h1.9a1 1 0 0 0 .83-.45l.86-1.3a1 1 0 0 1 .83-.45h4.16a1 1 0 0 1 .83.45l.86 1.3a1 1 0 0 0 .83.45h1.9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" />
-      <circle cx="12" cy="12.8" r="3.4" />
     </svg>
   )
 }
@@ -129,37 +101,6 @@ export function IconTurbo({ className }: Props) {
         <path d="M12 18.4 16.4 12" />
       </g>
       <circle cx="12" cy="18.4" r="1.5" fill="currentColor" stroke="none" />
-    </svg>
-  )
-}
-
-/**
- * Logo app — đúng hình ở public/icon.svg: vòng target khuyết một đoạn, chấm nhỏ
- * ở góc trên trái. Vẽ lại bằng SVG inline để tô được theo màu chỗ đặt.
- */
-export function IconLogo({ className }: Props) {
-  return (
-    <svg viewBox="0 0 512 512" className={className} aria-hidden="true">
-      <circle
-        cx="256"
-        cy="256"
-        r="151"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="51"
-        opacity="0.25"
-      />
-      <circle
-        cx="256"
-        cy="256"
-        r="151"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="51"
-        strokeDasharray="751 949"
-        transform="rotate(-90 256 256)"
-      />
-      <circle cx="110" cy="212" r="27" fill="currentColor" />
     </svg>
   )
 }
@@ -268,17 +209,6 @@ export function IconTrash({ className }: Props) {
   )
 }
 
-/** Ảnh — chọn ảnh có sẵn trong album. */
-export function IconImage({ className }: Props) {
-  return (
-    <svg {...base} className={className}>
-      <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
-      <circle cx="9" cy="10" r="1.8" />
-      <path d="m20.5 15.5-4.8-4.6-8.7 8.6" />
-    </svg>
-  )
-}
-
 /** Đám mây — trạng thái đồng bộ. */
 export function IconCloud({ className }: Props) {
   return (
@@ -294,47 +224,6 @@ export function IconScrewdriver({ className }: Props) {
     <svg {...base} className={className}>
       <path d="M14.2 4.1 19.9 9.8a1 1 0 0 1 0 1.4l-1.4 1.4a1 1 0 0 1-1.4 0L11.4 6.9a1 1 0 0 1 0-1.4l1.4-1.4a1 1 0 0 1 1.4 0Z" />
       <path d="m12.8 8.3-2.5 2.5M10.9 12.2 6.2 16.9l-2.1 3.9 3.9-2.1 4.7-4.7" />
-    </svg>
-  )
-}
-
-/* ---- macro icons: dùng cho vòng nhỏ, tô theo màu nhận diện của từng nhóm chất ---- */
-
-export function IconProtein({ className }: Props) {
-  return (
-    <svg {...base} className={className}>
-      <circle cx="15.8" cy="8.2" r="5.2" />
-      <path d="M12.1 11.9 7.7 16.3" />
-      <circle cx="6" cy="18" r="2.6" />
-    </svg>
-  )
-}
-
-export function IconCarb({ className }: Props) {
-  return (
-    <svg {...base} className={className}>
-      <path d="M12 21V8.5" />
-      <path d="M12 8.6c0-2.6 1.5-4.6 4-5.1.4 2.7-1 5-4 5.1Z" />
-      <path d="M12 8.6c0-2.6-1.5-4.6-4-5.1-.4 2.7 1 5 4 5.1Z" />
-      <path d="M12 14.4c0-2.6 1.5-4.6 4-5.1.4 2.7-1 5-4 5.1Z" />
-      <path d="M12 14.4c0-2.6-1.5-4.6-4-5.1-.4 2.7 1 5 4 5.1Z" />
-    </svg>
-  )
-}
-
-export function IconFat({ className }: Props) {
-  return (
-    <svg {...base} className={className}>
-      <path d="M12 3.2c3.6 4 5.6 6.9 5.6 9.5A5.6 5.6 0 0 1 12 18.3a5.6 5.6 0 0 1-5.6-5.6c0-2.6 2-5.5 5.6-9.5Z" />
-    </svg>
-  )
-}
-
-export function IconSugar({ className }: Props) {
-  return (
-    <svg {...base} className={className}>
-      <path d="M12 3.4 20 8v8l-8 4.6L4 16V8Z" />
-      <path d="M4 8l8 4.6L20 8M12 12.6V20.6" />
     </svg>
   )
 }

@@ -173,11 +173,6 @@ export function RunSheet({ date, onClose }: { date: string; onClose: () => void 
           <Stat label="thời gian" value={durationSec > 0 ? formatDuration(durationSec) : '—'} />
           <Stat label="đốt" value={n(burn)} unit="kcal" />
         </div>
-        <p className="muted" style={{ margin: '12px 0 0' }}>
-          {valid
-            ? `Target hôm nay sẽ cộng thêm ${n(Math.min(burn, 900))} kcal, dồn hết vào carb — không cộng protein.`
-            : 'Nhập quãng đường để tính lượng calo cộng thêm cho hôm nay.'}
-        </p>
       </div>
 
       <button

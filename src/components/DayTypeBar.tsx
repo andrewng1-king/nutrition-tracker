@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { useBoost, useData } from '../lib/hooks'
-import { dayTypesFor } from '../lib/macros'
+import { dayTypesFor } from '../lib/dayTypes'
 import { getDay, setTurbo, toggleDayType } from '../lib/storage'
 import type { DayType } from '../lib/types'
 import { IconFlame, IconLift, IconShoe, IconTurbo } from './icons'
 import { Popup } from './Popup'
 
 const OPTIONS: [DayType, string, typeof IconShoe, string][] = [
-  ['run', 'Chạy bộ', IconShoe, 'var(--protein)'],
-  ['lift', 'Tập tạ', IconLift, 'var(--carb)'],
+  ['run', 'Chạy bộ', IconShoe, 'var(--blue)'],
+  ['lift', 'Tập tạ', IconLift, 'var(--green)'],
   ['rest', 'Nghỉ', IconFlame, 'var(--muted)'],
 ]
 

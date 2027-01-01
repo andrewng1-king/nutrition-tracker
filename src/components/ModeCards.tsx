@@ -5,7 +5,7 @@ import runPhoto from '../assets/train/run.webp'
 import { n } from '../lib/format'
 import { useData } from '../lib/hooks'
 import { isSessionLocked, liftDates, summarize, volumeShort } from '../lib/lift'
-import { dateKey } from '../lib/macros'
+import { dateKey } from '../lib/dates'
 import { exerciseMap, getDay } from '../lib/storage'
 import type { AppData, LiftMode } from '../lib/types'
 

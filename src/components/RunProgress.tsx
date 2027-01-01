@@ -146,12 +146,12 @@ function Trend({
           <path
             d={path}
             fill="none"
-            stroke="var(--protein)"
+            stroke="var(--blue)"
             strokeWidth="2"
             vectorEffect="non-scaling-stroke"
           />
           {coords.map(([x, y], i) => (
-            <circle key={i} cx={x} cy={y} r="2.5" fill="var(--protein)" />
+            <circle key={i} cx={x} cy={y} r="2.5" fill="var(--blue)" />
           ))}
         </svg>
         <p className="dim" style={{ margin: '4px 0 0' }}>

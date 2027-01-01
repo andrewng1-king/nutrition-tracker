@@ -22,7 +22,7 @@ import {
   summarize,
   volumeShort,
 } from '../lib/lift'
-import { dateKey } from '../lib/macros'
+import { dateKey } from '../lib/dates'
 import { LIFT_GROUP_LABELS, sessionLabel } from '../lib/muscles'
 import { clearRest, primeAudio, restSecFor, startRest, useRest } from '../lib/rest'
 import {

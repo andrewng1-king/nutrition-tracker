@@ -11,7 +11,7 @@ import {
   volumeShort,
   type LiftPoint,
 } from '../lib/lift'
-import { dateKey, parseDateKey } from '../lib/macros'
+import { dateKey, parseDateKey } from '../lib/dates'
 import { GROUP_COLOR } from '../lib/muscles'
 import type { Exercise } from '../lib/types'
 import { Sheet } from './Sheet'
