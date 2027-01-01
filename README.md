@@ -77,9 +77,20 @@ calisthenic / Turbo, xám nhạt = nghỉ. Con số to là buổi trước, tậ
 - **Mục tiêu**: thêm 1 rep so với lần trước; đã chạm 12 rep thì lên một nấc tạ và lùi 2 rep.
 - **Mục tiêu tuần** (số buổi) và ngày chạy chỉnh ở **Cài đặt**, nút góc phải.
 
+## Màn Bài tập
+
+Cùng kiểu bảng điểm với Hôm nay, mỗi loại một màu: gym, calisthenic, chạy bộ.
+
+- **Con số to** là tổng của tuần này, tháng này hoặc tất cả: volume (kg), chạy bộ thì là km. Dòng
+  dưới so với tuần / tháng trước **tới cùng thời điểm**, không phải cả kỳ.
+- **Biểu đồ volume**: cột, đường, hoặc so với kỳ trước; xem tổng hay chia theo nhóm cơ. Bấm một
+  nhóm để xem riêng nhóm đó, con số to đổi theo.
+- **Các buổi đã tập / đã chạy** nằm dưới biểu đồ, bấm vào để xem lại.
+- Nút dưới cùng mở buổi hôm nay, **Các bài** mở danh sách bài.
+
 ## Xoá bài không tập nữa
 
-Tab **Bài tập → Danh sách bài → Xoá bớt**, tick các bài rồi xoá; hoặc mở một bài và bấm **Xoá bài
+Tab **Bài tập → Các bài → Xoá bớt**, tick các bài rồi xoá; hoặc mở một bài và bấm **Xoá bài
 này khỏi app**. Áp dụng cho cả bài có sẵn. Bài biến mất khỏi danh sách, buổi mẫu và gợi ý, còn các
 buổi đã tập giữ nguyên số liệu. Lấy lại ở mục **Bài đã xoá** cuối danh sách.
 
@@ -96,9 +107,9 @@ buổi đã tập giữ nguyên số liệu. Lấy lại ở mục **Bài đã x
   không làm sai lịch sử.
 - **Buổi mẫu**: log xong bấm **Lưu thành buổi mẫu** và đặt tên. Mẫu nhớ bài và số set, còn kg/rep
   lấy từ lần tập gần nhất mỗi khi dùng. Quản lý ở **Cài đặt → Buổi tập mẫu**.
-- **Sửa buổi cũ**: tab Bài tập → **Các buổi đã tập** → bấm vào ngày cần sửa.
-- **Tiến bộ từng bài**: nút sparkline bên phải mỗi bài trong danh sách (6 buổi gần nhất + mức
-  chênh). Bấm vào mở biểu đồ theo thời gian: đổi 1RM / top set / volume, lọc 1T–6T–tất cả,
+- **Sửa buổi cũ**: tab **Bài tập** → **Các buổi đã tập** → bấm vào ngày cần sửa.
+- **Tiến bộ từng bài**: con số % bên phải mỗi bài trong danh sách là buổi gần nhất so với buổi
+  trước đó. Bấm vào mở biểu đồ theo thời gian: đổi 1RM / top set / volume, lọc 1T–6T–tất cả,
   vòng lime đánh dấu kỷ lục mới, chạm một điểm để xem set của buổi đó.
 - **Bản nháp**: số đang gõ dở được lưu ngay trên máy (và đồng bộ nếu đã đăng nhập). App bị tắt
   giữa buổi thì lần mở sau hỏi *"Bạn đang tập dở …, tiếp tục không?"*.

@@ -856,10 +856,20 @@ input[type='number']::-webkit-inner-spin-button {
   border-top: 1px solid var(--line);
 }
 
+.ex-pickbar .btn {
+  min-height: 52px;
+  border-radius: 12px;
+}
+
+.ex-deleted {
+  margin-top: 8px;
+}
+
 .ex-deleted summary {
-  min-height: 28px;
+  min-height: 44px;
+  line-height: 44px;
   cursor: pointer;
-  color: var(--muted);
+  color: var(--quiet);
 }
 
 /* ---------- primitives ---------- */
@@ -1138,23 +1148,22 @@ input[type='number']::-webkit-inner-spin-button {
 
 /* Hàng thẻ cuộn ngang, tràn sát mép trang (bù đúng --pad của .page-body).
    `overflow-x: auto` kéo theo `overflow-y: auto`, nên hàng này xén mọi thứ vẽ ra
-   ngoài hộp: thẻ đang chọn phóng to 1.14 (cao thêm 5,6px mỗi đầu) cộng vòng sáng
-   3px cần 8,6px chừa trên dưới — thiếu là viền xanh của thẻ bị cắt cụt. */
+   ngoài hộp: chừa trên dưới 4px cho viền của thẻ đang được bàn phím chọn. */
 .grouprail {
   display: flex;
   gap: 10px;
   overflow-x: auto;
   scrollbar-width: none;
   margin: 0 calc(-1 * var(--pad));
-  padding: 10px var(--pad);
+  padding: 4px var(--pad);
 }
 
 .grouprail::-webkit-scrollbar {
   display: none;
 }
 
-/* Safari bỏ qua padding cuối của vùng cuộn ngang: cuộn tới thẻ cuối thì phần
-   phóng to của nó chạm mép và bị xén. Ô trống cuối hàng giữ chỗ đó chắc chắn. */
+/* Safari bỏ qua padding cuối của vùng cuộn ngang, thẻ cuối sẽ dính mép màn. Ô trống
+   cuối hàng giữ chỗ đó chắc chắn. */
 .grouprail::after {
   content: '';
   flex: 0 0 1px;
@@ -1163,20 +1172,19 @@ input[type='number']::-webkit-inner-spin-button {
 .group-card {
   position: relative;
   flex: 0 0 auto;
-  width: 64px;
+  width: 74px;
   aspect-ratio: 4 / 5;
-  border-radius: 14px;
+  border-radius: 12px;
   overflow: hidden;
-  border: 1px solid var(--line);
-  /* phóng to bằng transform chứ không đổi width: không làm cả hàng dồn lại
-     mỗi lần đổi nhóm. 1.14 vừa lọt khe 10px nên không đè lên thẻ bên cạnh. */
-  transition: transform 0.18s ease, border-color 0.18s ease;
 }
 
-.group-card[aria-pressed='true'] {
-  transform: scale(1.14);
-  border-color: rgba(200, 255, 77, 0.6);
-  box-shadow: 0 0 0 3px rgba(200, 255, 77, 0.12);
+/* Viền vẽ đè lên ảnh, không thì ảnh che mất */
+.group-card[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px var(--lime);
 }
 
 .group-photo {
@@ -1204,8 +1212,8 @@ input[type='number']::-webkit-inner-spin-button {
   position: absolute;
   left: 6px;
   right: 4px;
-  bottom: 5px;
-  font-size: 10px;
+  bottom: 6px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.1;
   text-align: left;
@@ -1234,150 +1242,290 @@ input[type='number']::-webkit-inner-spin-button {
   color: var(--lime);
 }
 
-/* ---------- thẻ chọn loại bài tập ---------- */
+/* ---------- màn Bài tập ---------- */
 
-/* Mode đang xem là thẻ lớn có ảnh; hai mode kia là ô nhỏ xếp dọc bên phải.
-   Tỉ lệ 1.55fr/1fr giữ được thẻ lớn đọc được cả ở máy hẹp ~280px. */
-.modecards {
-  display: grid;
-  grid-template-columns: 1.55fr 1fr;
-  gap: 8px;
+/* Dùng chung bảng điểm với màn Hôm nay. --tone là màu của loại tập đang xem. */
+.train {
+  --tone: var(--tone-gym);
+}
+.train[data-tone='run'] {
+  --tone: var(--tone-run);
+}
+.train[data-tone='calisthenic'] {
+  --tone: var(--tone-calisthenic);
 }
 
-.mode-hero,
-.mode-small {
-  position: relative;
-  overflow: hidden;
-  display: block;
-  text-align: left;
-  border: 1px solid var(--line);
+.tb-modes {
+  flex: none;
+  display: flex;
+  gap: 22px;
+  padding: 8px var(--gut) 0;
+  background: var(--tone);
+  color: var(--tone-ink);
 }
 
-.mode-hero {
-  aspect-ratio: 3 / 4;
-  border-radius: var(--r);
-  border-color: rgba(200, 255, 77, 0.4);
-  box-shadow: 0 10px 34px rgba(143, 224, 0, 0.12);
-}
-
-.mode-side {
-  display: grid;
-  grid-template-rows: 1fr 1fr;
-  gap: 8px;
-}
-
-.mode-small {
-  border-radius: var(--r-sm);
-}
-
-.mode-photo {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-/* Ô chưa chọn để xám + tối, ô đang chọn giữ màu — nhìn là biết đang ở mode nào. */
-.mode-small .mode-photo {
-  filter: grayscale(1) brightness(0.45);
-}
-
-/* Chữ trên ảnh phải luôn đọc được: phủ tối dần từ đáy lên. */
-.mode-scrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    to top,
-    rgba(4, 6, 4, 0.92) 0%,
-    rgba(4, 6, 4, 0.45) 45%,
-    rgba(4, 6, 4, 0.1) 100%
-  );
-}
-
-.mode-hero-txt {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 11px;
-}
-
-.mode-kicker {
-  display: block;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--lime);
-}
-
-.mode-name {
-  display: block;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  margin-top: 2px;
-}
-
-.mode-meta {
-  display: block;
-  font-size: 11px;
-  color: var(--muted);
-  margin-top: 3px;
-}
-
-.mode-small-txt {
-  position: absolute;
-  left: 8px;
-  bottom: 6px;
-  font-size: 12px;
+.tb-modes button {
+  min-height: 44px;
+  padding: 0;
+  font-size: 16px;
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.tb-modes [aria-current='page'] {
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 7px;
+}
+
+.tb-modes button:focus-visible {
+  outline-color: var(--tone-ink);
+  outline-offset: -2px;
+}
+
+/* Dấu phẩy của "6,2" thò xuống dưới dòng, chừa chỗ cho nó */
+.train[data-tone='run'] .sb-note {
+  margin-top: 18px;
+}
+
+.sb-week.tb-periods {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.tb-periods button {
+  height: 36px;
+  font-size: 14px;
+}
+
+.tb-periods button::after {
+  inset: -4px -3px;
+}
+
+.tb-periods [aria-pressed='true'] {
+  background: var(--tone-ink);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+/* Lựa chọn nhỏ trên nền đen: cùng dáng với ô tuần trên bảng điểm */
+.pick {
+  display: flex;
+  gap: 6px;
+}
+
+.pick button {
+  position: relative;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--quiet);
+  box-shadow: inset 0 0 0 1.5px var(--hair);
+}
+
+.pick button::after {
+  content: '';
+  position: absolute;
+  inset: -4px -3px;
+}
+
+.pick [aria-pressed='true'] {
+  background: #2b312a;
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.pick.icons button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  padding: 0;
+}
+
+.pick.icons .ico {
+  width: 20px;
+  height: 20px;
+}
+
+.pick.wide button {
+  flex: 1;
+  padding: 0 4px;
+}
+
+@media (max-width: 350px) {
+  .pick button {
+    padding: 0 9px;
+  }
+  .pick.icons button {
+    width: 34px;
+  }
+  .train .sb-btn {
+    padding: 0 12px;
+  }
+  .train .sb-btn.main {
+    font-size: 16px;
+  }
+}
+
+/* Danh sách các buổi: một dòng một buổi, con số bên phải */
+.log-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 26px;
+  padding-bottom: 4px;
+  font-size: 14px;
+  color: var(--quiet);
+}
+
+.log-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.log-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hair);
+  text-align: left;
+}
+
+.log-row > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.log-row:active {
+  background: #11150f;
+}
+
+.log-num {
+  flex: none;
+  font-family: var(--num);
+  font-size: 25px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.log-num small {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--quiet);
+}
+
+.log-num.quiet {
+  font-size: 20px;
+  font-weight: 500;
+  color: var(--quiet);
+}
+
+.log-num.run-km {
+  min-width: 70px;
+}
+
+.log-more {
+  width: 100%;
+  min-height: 52px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--quiet);
+}
+
+/* Ba con số mốc của chạy bộ */
+.bests {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 14px 0;
+  border-block: 1px solid var(--hair);
+}
+
+.bests dt {
+  font-size: 13px;
+  color: var(--quiet);
+}
+
+.bests dd {
+  margin: 2px 0 0;
+  font-family: var(--num);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.bests small {
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--quiet);
 }
 
 /* ---------- chú thích & nhãn biểu đồ ---------- */
 
 .legend {
   display: flex;
-  gap: 7px;
+  gap: 2px 16px;
   flex-wrap: wrap;
-  margin-top: 12px;
+  margin-top: 8px;
 }
 
 .legend-tag {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 5px 11px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.legend-tag.back {
+  flex-basis: 100%;
+  font-weight: 600;
+  color: var(--quiet);
 }
 
 .legend-tag b {
+  font-family: var(--num);
+  font-size: 17px;
   font-weight: 700;
-  color: var(--muted);
+  color: var(--quiet);
 }
 
 .swatch {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
   flex: none;
 }
 
 .bar-val {
-  font-size: 10px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--dim);
+  font-family: var(--num);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
   white-space: nowrap;
 }
 
 .bar-day {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
-  color: var(--dim);
+  color: var(--quiet);
+  white-space: nowrap;
 }
 
 /* ---------- lifts ---------- */
@@ -1999,16 +2147,6 @@ input[type='number']::-webkit-inner-spin-button {
   min-height: var(--tap);
 }
 
-/* Nhóm cơ mở đầu dòng phụ, in hoa và sáng hơn phần còn lại một bậc: lướt danh
-   sách vẫn gom được theo nhóm mà không cần chấm màu chiếm chỗ ở đầu dòng. */
-.ex-group {
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
-}
-
 /* Con số % bên phải mỗi bài: không khung, chỉ số — bấm vào mở biểu đồ tiến bộ.
    Bề rộng tối thiểu để các số thẳng một cột. */
 .ex-delta {
@@ -2019,6 +2157,27 @@ input[type='number']::-webkit-inner-spin-button {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+}
+
+.ex-delta .delta {
+  font-family: var(--num);
+  font-size: 22px;
+}
+
+.ex-new {
+  font-size: 13px;
+  color: var(--quiet);
+}
+
+.ex-caption {
+  font-size: 13px;
+  color: var(--quiet);
+}
+
+.sb-btn.small {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 8px;
   font-size: 14px;
 }
 
@@ -2060,8 +2219,8 @@ input[type='number']::-webkit-inner-spin-button {
 }
 
 .progress-chart text {
-  fill: var(--dim);
-  font-size: 11px;
+  fill: var(--quiet);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2088,9 +2247,31 @@ input[type='number']::-webkit-inner-spin-button {
 }
 
 .progress-value {
-  font-size: 26px;
+  font-family: var(--num);
+  font-size: 56px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  line-height: 1;
+  letter-spacing: -0.015em;
+}
+
+/* Buổi đang chọn trên biểu đồ */
+.pg-picked {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 0 14px;
+  border-block: 1px solid var(--hair);
+}
+
+.pg-picked .grid3 {
+  margin-top: 8px;
+}
+
+.pg-picked .grid3 b {
+  display: block;
+  font-family: var(--num);
+  font-size: 28px;
+  line-height: 1.1;
 }
 
 .pr-swatch {
@@ -2122,42 +2303,16 @@ input[type='number']::-webkit-inner-spin-button {
   flex: none;
 }
 
-/* Buổi hôm nay đã chốt: không còn là việc phải làm nên bỏ nền lime, chỉ giữ dấu
-   tick lime báo đã xong. */
-.done-cta .ico {
-  color: var(--lime);
+/* Cột volume: nhiều kỳ trên màn hẹp nên cho cuộn ngang thay vì bóp nát */
+.vol {
+  padding-top: 4px;
 }
 
-/* Thẻ một dòng mở sang trang riêng — danh sách bài dài, không bày sẵn ra tab */
-.list-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  text-align: left;
-  color: inherit;
-}
-
-.list-link:active {
-  background: var(--surface-2);
-}
-
-.list-link .ico {
-  width: 20px;
-  height: 20px;
-  flex: none;
-  color: var(--dim);
-  transform: rotate(-90deg);
-}
-
-/* Cột volume theo tuần: nhiều tuần trên màn hẹp nên cho cuộn ngang thay vì bóp nát */
 .vol-chart {
   display: flex;
-  align-items: flex-end;
-  gap: 6px;
+  margin-top: 14px;
   overflow-x: auto;
-  padding-bottom: 2px;
+  scrollbar-width: none;
 }
 
 .vol-col {
@@ -2165,101 +2320,69 @@ input[type='number']::-webkit-inner-spin-button {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  flex: 1 0 26px;
-  min-width: 26px;
+  flex: 1 0 40px;
+  min-width: 40px;
 }
 
-/* Chồng các nhóm cơ từ dưới lên — cao nhất = tuần nặng nhất */
-.vol-bar {
+.vol-plot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
   width: 100%;
-  max-width: 24px;
-  height: 92px;
-  border-radius: 999px;
-  background: var(--surface-3);
-  overflow: hidden;
+  height: 156px;
+  border-bottom: 1px solid #4a5247;
+}
+
+/* Chồng các nhóm cơ từ dưới lên, cao nhất = kỳ nặng nhất. 24px chừa cho con số. */
+.vol-bar {
   display: flex;
   flex-direction: column-reverse;
+  gap: 2px;
+  width: 100%;
+  max-width: 28px;
+  height: calc((100% - 24px) * var(--h));
+  border-radius: 4px 4px 0 0;
+  overflow: hidden;
 }
 
 .vol-bar > i {
   display: block;
-  width: 100%;
-  min-height: 2px;
+  flex: 0 1 0;
+  min-height: 1px;
 }
 
-/* Thẻ volume: nút đổi kiểu biểu đồ, khung thời gian, con số tổng, biểu đồ,
-   chú thích, công tắc tổng quan / nhóm cơ — xếp dọc cách đều. */
-.vol-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.chart-switch {
-  display: flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-}
-
-.chart-switch button {
-  width: 34px;
-  height: 30px;
-  padding: 0;
-  border-radius: 999px;
-  color: var(--dim);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.chart-switch button[aria-pressed='true'] {
-  background: var(--surface-3);
-  color: var(--lime);
-}
-
-.chart-switch .ico {
-  width: 17px;
-  height: 17px;
-}
-
-.vol-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.vol-total {
-  font-size: 24px;
-  font-weight: 700;
-}
-
-.vol-total small {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--dim);
+.vol .today-hint {
+  margin-top: 16px;
 }
 
 .vol-note {
-  margin: 0;
-  font-size: 12px;
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--quiet);
 }
 
 /* Tuần này: các buổi tuần trước đứng trước, mờ, ngăn bằng một vạch */
-.vol-col[data-ghost] {
-  opacity: 0.38;
+.vol-col[data-ghost] .vol-bar {
+  opacity: 0.4;
+}
+
+.vol-col[data-ghost] .bar-val {
+  font-weight: 500;
+  color: var(--quiet);
 }
 
 .vol-split {
   flex: none;
   align-self: stretch;
   width: 1px;
-  margin: 0 2px;
-  background: var(--line);
+  margin: 0 4px;
+  background: var(--hair);
+}
+
+.vol-lines {
+  margin-top: 14px;
 }
 
 .vol-lines svg {
@@ -2269,48 +2392,60 @@ input[type='number']::-webkit-inner-spin-button {
   overflow: visible;
 }
 
-.vol-xlabels {
+.vol-lines text {
+  font-family: var(--num);
+  font-size: 15px;
+  font-weight: 700;
+  fill: #ffffff;
+}
+
+.vol-lines text[data-ghost] {
+  font-weight: 500;
+  fill: var(--quiet);
+}
+
+.vol-xlabels,
+.vol-ends {
   display: flex;
   margin-top: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--quiet);
+}
+
+.vol-ends {
+  justify-content: space-between;
 }
 
 .vol-xlabels span {
   flex: 1;
   min-width: 0;
   text-align: center;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--dim);
   white-space: nowrap;
-  overflow: hidden;
-}
-
-.vol-xlabels span[data-ghost] {
-  opacity: 0.5;
 }
 
 /* So hai kỳ: mỗi nhóm một dòng, thanh đậm là kỳ này, thanh mờ là kỳ trước */
 .cmp-chart {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  margin-top: 8px;
 }
 
 .cmp-row {
   display: grid;
-  grid-template-columns: 76px minmax(0, 1fr) auto;
+  grid-template-columns: 92px minmax(0, 1fr) 62px;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
+  min-height: 52px;
   padding: 0;
   text-align: left;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .cmp-label {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
@@ -2322,27 +2457,34 @@ input[type='number']::-webkit-inner-spin-button {
 
 .cmp-bars i {
   display: block;
-  height: 8px;
+  height: 10px;
   min-width: 2px;
-  border-radius: 999px;
+  border-radius: 0 3px 3px 0;
 }
 
 .cmp-bars i.prev {
-  height: 5px;
-  opacity: 0.35;
+  height: 6px;
+  opacity: 0.4;
 }
 
 .cmp-val {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.3;
+  font-family: var(--num);
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.1;
 }
 
-.cmp-val .delta {
-  font-size: 11px;
+.cmp-val .delta,
+.cmp-share {
+  font-size: 15px;
+}
+
+.cmp-share {
+  font-weight: 500;
+  color: var(--quiet);
 }
 
 /* ---------- sheet ---------- */

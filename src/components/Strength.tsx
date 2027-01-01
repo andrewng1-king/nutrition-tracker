@@ -1,7 +1,16 @@
-import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  Fragment,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
+import { dateKey } from '../lib/dates'
 import { n } from '../lib/format'
 import { useData, usePref } from '../lib/hooks'
-import { liftDates, volumeShort } from '../lib/lift'
+import { liftDates, summarize, volumeShort } from '../lib/lift'
 import {
   GROUP_COLOR,
   LIFT_GROUPS,
@@ -13,9 +22,11 @@ import {
   type SubKey,
 } from '../lib/muscles'
 import { exerciseMap } from '../lib/storage'
+import { periodNote, periodTitle } from '../lib/training'
 import type { LiftGroup, LiftMode } from '../lib/types'
 import {
   pctChange,
+  periodRange,
   periodTotals,
   volumeBuckets,
   type VolBucket,
@@ -24,27 +35,44 @@ import {
 } from '../lib/volume'
 import { Delta } from './Delta'
 import { IconChartBar, IconChartCompare, IconChartLine } from './icons'
+import { TrainBoard, usePeriod } from './TrainBoard'
 
 /**
- * Tiến bộ của cả chế độ. Tiến bộ từng bài nằm ở con số % trong danh sách bài
- * (ProgressSheet) — không cần một ô chọn bài riêng ở đây nữa.
+ * Bảng điểm và biểu đồ của gym / calisthenic. Con số to là volume của kỳ đang xem; mở
+ * riêng một nhóm cơ thì là volume của nhóm đó. Tiến bộ từng bài nằm ở con số % trong
+ * danh sách bài (ProgressSheet). `children` là phần còn lại của màn, nằm dưới biểu đồ.
  */
-export function Strength({ mode }: { mode: LiftMode }) {
+export function Strength({ mode, children }: { mode: LiftMode; children?: ReactNode }) {
   const data = useData()
   const exById = useMemo(() => exerciseMap(data), [data])
+  const dates = useMemo(() => liftDates(data, mode, exById), [data, mode, exById])
 
-  if (liftDates(data, mode, exById).length === 0) {
+  if (dates.length === 0) {
     return (
-      <section className="card">
-        <h2 className="h2">Tiến bộ</h2>
-        <p className="empty" style={{ padding: '16px 0 2px' }}>
-          Chưa có buổi nào được log. Bấm <b>Bắt đầu buổi tập hôm nay</b> ở trên để bắt đầu.
-        </p>
-      </section>
+      <>
+        <TrainBoard
+          mode={mode}
+          title={mode === 'gym' ? 'Chưa có buổi gym nào' : 'Chưa có buổi calisthenic nào'}
+          value="0"
+          unit="kg"
+          note="Tập buổi đầu tiên để đặt mốc."
+        />
+        <div className="today-body">
+          <p className="today-hint">
+            Tập xong là có ở đây: volume từng tuần, nhóm cơ nào được tập nhiều, và từng buổi để
+            xem lại.
+          </p>
+          {children}
+        </div>
+      </>
     )
   }
 
-  return <VolumeCard mode={mode} />
+  return (
+    <Volume mode={mode} dates={dates}>
+      {children}
+    </Volume>
+  )
 }
 
 type ChartKind = 'bar' | 'line' | 'compare'
@@ -56,12 +84,6 @@ const CHARTS: [ChartKind, string, typeof IconChartBar][] = [
   ['compare', 'So với kỳ trước', IconChartCompare],
 ]
 
-const PERIODS: [VolPeriod, string][] = [
-  ['week', 'Tuần này'],
-  ['month', 'Tháng này'],
-  ['all', 'All time'],
-]
-
 const PREV_LABEL: Record<VolPeriod, string> = {
   week: 'tuần trước',
   month: 'tháng trước',
@@ -70,7 +92,7 @@ const PREV_LABEL: Record<VolPeriod, string> = {
 
 const EMPTY: Record<VolPeriod, string> = {
   week: 'Tuần này và tuần trước chưa có buổi nào.',
-  month: 'Tháng này chưa có buổi nào.',
+  month: 'Bấm Tất cả để so các tháng với nhau.',
   all: 'Chưa có buổi nào.',
 }
 
@@ -83,10 +105,10 @@ interface Series {
   group?: LiftGroup
 }
 
-/** Tổng quan = một chuỗi lime; nhóm cơ = mỗi nhóm một màu; đang mở một nhóm = các phần của nó. */
+/** Tổng = một chuỗi theo màu của loại tập; nhóm cơ = mỗi nhóm một màu; đang mở một nhóm = các phần của nó. */
 function seriesFor(view: View, focus: LiftGroup | null): Series[] {
   if (view === 'total') {
-    return [{ key: 'total', label: 'Tổng', color: 'var(--lime-2)', value: (a) => a.total }]
+    return [{ key: 'total', label: 'Tổng', color: 'var(--tone)', value: (a) => a.total }]
   }
   if (!focus) {
     return LIFT_GROUPS.map((g) => ({
@@ -106,12 +128,20 @@ function seriesFor(view: View, focus: LiftGroup | null): Series[] {
   }))
 }
 
-function VolumeCard({ mode }: { mode: LiftMode }) {
+function Volume({
+  mode,
+  dates,
+  children,
+}: {
+  mode: LiftMode
+  dates: string[]
+  children?: ReactNode
+}) {
   const data = useData()
   const exById = useMemo(() => exerciseMap(data), [data])
   const bodyKg = data.settings.weightKg
   const [chart, setChart] = usePref<ChartKind>('vol-chart', 'bar', ['bar', 'line', 'compare'])
-  const [period, setPeriod] = usePref<VolPeriod>('vol-period', 'week', ['week', 'month', 'all'])
+  const [period, setPeriod] = usePeriod()
   const [view, setView] = usePref<View>('vol-view', 'total', ['total', 'group'])
   // Bấm một nhóm (ở chú thích hoặc dòng so sánh) để xem riêng nhóm đó theo từng phần.
   const [focus, setFocus] = useState<LiftGroup | null>(null)
@@ -138,114 +168,125 @@ function VolumeCard({ mode }: { mode: LiftMode }) {
       ? current === 0 && !previous
       : buckets.every((b) => totalOf(b) === 0)
 
+  // Đang mở riêng một nhóm thì chỉ đếm các buổi có tập nhóm đó.
+  const today = dateKey()
+  const counted = (date: string) =>
+    (data.days[date]?.lifts ?? []).filter((e) => {
+      const ex = exById.get(e.exerciseId)
+      return ex?.mode === mode && (!activeFocus || ex.group === activeFocus)
+    })
+  const own = dates.filter((d) => d <= today && counted(d).length > 0)
+  const { from } = periodRange(period, today)
+  const lastDate = own[own.length - 1] ?? today
+
   return (
-    <section className="card vol-card">
-      <div className="between">
-        <h2 className="h2">
-          Volume{activeFocus ? ` · ${LIFT_GROUP_LABELS[activeFocus]}` : ''}
-        </h2>
-        <div className="chart-switch" role="group" aria-label="Kiểu biểu đồ">
-          {CHARTS.map(([kind, label, Icon]) => (
-            <button
-              key={kind}
-              aria-label={label}
-              aria-pressed={chart === kind}
-              onClick={() => setChart(kind)}
-            >
-              <Icon className="ico" />
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="seg sm">
-        {PERIODS.map(([p, label]) => (
-          <button key={p} aria-pressed={period === p} onClick={() => setPeriod(p)}>
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <div className="vol-head">
-        <span className="vol-total num">
-          {volumeShort(current)}
-          <small> kg</small>
-        </span>
-        {period === 'all' ? (
-          <span className="dim num">{n(totals.current.sessions)} buổi</span>
-        ) : previous ? (
-          <Delta pct={pctChange(current, previous)} suffix={`so ${PREV_LABEL[period]}`} />
-        ) : (
-          <span className="dim">{PREV_LABEL[period]} chưa có để so</span>
+    <>
+      <TrainBoard
+        mode={mode}
+        title={periodTitle(
+          activeFocus ? `Volume ${LIFT_GROUP_LABELS[activeFocus].toLowerCase()}` : 'Volume',
+          period,
         )}
-      </div>
+        value={n(current)}
+        unit="kg"
+        note={periodNote({
+          period,
+          current,
+          previous,
+          sessions: own.filter((d) => d >= from).length,
+          first: own[0] ?? today,
+          last: { date: lastDate, value: summarize(counted(lastDate), exById, bodyKg).volume },
+          // dấu cách không ngắt dòng, số không rời khỏi đơn vị
+          format: (v) => `${n(v)}\u00a0kg`,
+          verb: 'tập',
+        })}
+        period={period}
+        onPeriod={setPeriod}
+      />
 
-      {empty ? (
-        <p className="empty" style={{ padding: '18px 0 8px' }}>
-          {EMPTY[period]}
-        </p>
-      ) : chart === 'bar' ? (
-        <Bars buckets={buckets} series={series} totalOf={totalOf} />
-      ) : chart === 'line' ? (
-        <Lines buckets={buckets} series={shown} />
-      ) : (
-        <Compare
-          series={series}
-          current={totals.current}
-          previous={totals.previous}
-          period={period}
-          onPick={view === 'group' && !activeFocus ? setFocus : undefined}
-        />
-      )}
-
-      {!empty && chart !== 'compare' && period === 'week' && buckets.some((b) => b.ghost) && (
-        <p className="dim vol-note">Cột mờ là các buổi tuần trước.</p>
-      )}
-
-      {view === 'group' && (activeFocus || chart !== 'compare') && (
-        <div className="legend">
-          {activeFocus && (
-            <button className="legend-tag" onClick={() => setFocus(null)}>
-              ‹ Tất cả nhóm
-            </button>
-          )}
-          {chart !== 'compare' &&
-            shown.map((s) => {
-              const share = current > 0 ? (s.value(totals.current) / current) * 100 : 0
-              const body = (
-                <>
-                  <i className="swatch" style={{ background: s.color }} />
-                  {s.label}
-                  <b className="num">{n(share)}%</b>
-                </>
-              )
-              return s.group ? (
+      <div className="today-body">
+        <section className="vol" aria-label="Biểu đồ volume">
+          <div className="between">
+            <div className="pick" role="group" aria-label="Chia theo">
+              <button aria-pressed={view === 'total'} onClick={() => setView('total')}>
+                Tổng
+              </button>
+              <button aria-pressed={view === 'group'} onClick={() => setView('group')}>
+                Nhóm cơ
+              </button>
+            </div>
+            <div className="pick icons" role="group" aria-label="Kiểu biểu đồ">
+              {CHARTS.map(([kind, label, Icon]) => (
                 <button
-                  key={s.key}
-                  className="legend-tag"
-                  onClick={() => setFocus(s.group!)}
-                  aria-label={`Xem riêng ${s.label}, chiếm ${n(share)}% volume`}
+                  key={kind}
+                  aria-label={label}
+                  aria-pressed={chart === kind}
+                  onClick={() => setChart(kind)}
                 >
-                  {body}
+                  <Icon className="ico" />
                 </button>
-              ) : (
-                <span key={s.key} className="legend-tag">
-                  {body}
-                </span>
-              )
-            })}
-        </div>
-      )}
+              ))}
+            </div>
+          </div>
 
-      <div className="seg sm">
-        <button aria-pressed={view === 'total'} onClick={() => setView('total')}>
-          Tổng quan
-        </button>
-        <button aria-pressed={view === 'group'} onClick={() => setView('group')}>
-          Nhóm cơ
-        </button>
+          {empty ? (
+            <p className="today-hint">{EMPTY[period]}</p>
+          ) : chart === 'bar' ? (
+            <Bars buckets={buckets} series={series} totalOf={totalOf} />
+          ) : chart === 'line' ? (
+            <Lines buckets={buckets} series={shown} />
+          ) : (
+            <Compare
+              series={series}
+              current={totals.current}
+              previous={totals.previous}
+              period={period}
+              onPick={view === 'group' && !activeFocus ? setFocus : undefined}
+            />
+          )}
+
+          {!empty && chart !== 'compare' && period === 'week' && buckets.some((b) => b.ghost) && (
+            <p className="vol-note">Phần mờ là tuần trước.</p>
+          )}
+
+          {view === 'group' && (activeFocus || chart !== 'compare') && (
+            <div className="legend">
+              {activeFocus && (
+                <button className="legend-tag back" onClick={() => setFocus(null)}>
+                  ‹ Tất cả nhóm
+                </button>
+              )}
+              {chart !== 'compare' &&
+                shown.map((s) => {
+                  const share = current > 0 ? (s.value(totals.current) / current) * 100 : 0
+                  const body = (
+                    <>
+                      <i className="swatch" style={{ background: s.color }} />
+                      {s.label}
+                      <b>{n(share)}%</b>
+                    </>
+                  )
+                  return s.group ? (
+                    <button
+                      key={s.key}
+                      className="legend-tag"
+                      onClick={() => setFocus(s.group!)}
+                      aria-label={`Xem riêng ${s.label}, chiếm ${n(share)}% volume`}
+                    >
+                      {body}
+                    </button>
+                  ) : (
+                    <span key={s.key} className="legend-tag">
+                      {body}
+                    </span>
+                  )
+                })}
+            </div>
+          )}
+        </section>
+        {children}
       </div>
-    </section>
+    </>
   )
 }
 
@@ -273,16 +314,15 @@ function Bars({
         <Fragment key={b.key}>
           {i === firstCurrent && i > 0 && <span className="vol-split" aria-hidden="true" />}
           <div className="vol-col" data-ghost={b.ghost || undefined}>
-            <span className="bar-val">{totalOf(b) > 0 ? volumeShort(totalOf(b)) : ''}</span>
-            <div className="vol-bar">
-              {series.map((s) =>
-                s.value(b) > 0 ? (
-                  <i
-                    key={s.key}
-                    style={{ height: `${(s.value(b) / max) * 100}%`, background: s.color }}
-                  />
-                ) : null,
-              )}
+            <div className="vol-plot">
+              <span className="bar-val">{totalOf(b) > 0 ? volumeShort(totalOf(b)) : ''}</span>
+              <div className="vol-bar" style={{ '--h': totalOf(b) / max } as CSSProperties}>
+                {series.map((s) =>
+                  s.value(b) > 0 ? (
+                    <i key={s.key} style={{ flexGrow: s.value(b), background: s.color }} />
+                  ) : null,
+                )}
+              </div>
             </div>
             <span className="bar-day">{b.label}</span>
           </div>
@@ -293,7 +333,9 @@ function Bars({
 }
 
 const LW = 320
-const LH = 120
+const LH = 140
+/** nhiều điểm hơn chừng này thì chỉ ghi số ở điểm cao nhất và điểm cuối */
+const ALL_LABELS = 7
 
 /**
  * Đường xu hướng, mỗi chuỗi một đường. Phần tuần trước vẽ nét đứt, mờ. SVG giữ
@@ -303,14 +345,23 @@ function Lines({ buckets, series }: { buckets: VolBucket[]; series: Series[] }) 
   const count = buckets.length
   const max = Math.max(...series.flatMap((s) => buckets.map((b) => s.value(b))), 1)
   const x = (i: number) => (i + 0.5) * (LW / count)
-  const y = (v: number) => 8 + (1 - v / max) * (LH - 16)
+  const y = (v: number) => 24 + (1 - v / max) * (LH - 44)
   const firstCurrent = buckets.findIndex((b) => !b.ghost)
   const split = firstCurrent < 0 ? count - 1 : firstCurrent
+  // Một đường thì ghi số ngay trên điểm; nhiều đường mà ghi hết là chữ đè lên nhau.
+  const solo = series.length === 1 ? series[0] : null
+  // Điểm trũng thì số nằm dưới, để trên là đường chạy xuyên qua chữ.
+  const dip = (i: number) => {
+    const at = (j: number) => (buckets[j] ? solo!.value(buckets[j]) : Infinity)
+    return i > 0 && i < count - 1 && at(i) < at(i - 1) && at(i) < at(i + 1)
+  }
+  const labelled = (v: number, i: number) =>
+    v > 0 && (count <= ALL_LABELS || i === count - 1 || v === max)
 
   return (
     <div className="vol-lines">
       <svg viewBox={`0 0 ${LW} ${LH}`} role="img" aria-label="Biểu đồ đường volume">
-        <line x1="0" y1={LH - 0.5} x2={LW} y2={LH - 0.5} stroke="var(--line)" />
+        <line x1="0" y1={LH - 0.5} x2={LW} y2={LH - 0.5} stroke="var(--hair)" />
         {series.map((s) => {
           const pts = buckets.map((b, i) => `${x(i).toFixed(1)},${y(s.value(b)).toFixed(1)}`)
           return (
@@ -346,6 +397,20 @@ function Lines({ buckets, series }: { buckets: VolBucket[]; series: Series[] }) 
             </g>
           )
         })}
+        {solo &&
+          buckets.map((b, i) =>
+            labelled(solo.value(b), i) ? (
+              <text
+                key={b.key}
+                x={x(i)}
+                y={y(solo.value(b)) + (dip(i) ? 19 : -9)}
+                textAnchor="middle"
+                data-ghost={b.ghost || undefined}
+              >
+                {volumeShort(solo.value(b))}
+              </text>
+            ) : null,
+          )}
       </svg>
       <div className="vol-xlabels">
         {buckets.map((b) => (
@@ -392,8 +457,8 @@ function Compare({
               <span className="truncate">{s.label}</span>
             </span>
             <span className="cmp-bars">
-              <i style={{ width: `${(cur / max) * 100}%`, background: s.color }} />
-              {prev !== null && (
+              {cur > 0 && <i style={{ width: `${(cur / max) * 100}%`, background: s.color }} />}
+              {prev !== null && prev > 0 && (
                 <i className="prev" style={{ width: `${(prev / max) * 100}%`, background: s.color }} />
               )}
             </span>
@@ -402,7 +467,7 @@ function Compare({
               {prev !== null ? (
                 <Delta pct={pctChange(cur, prev)} />
               ) : (
-                <span className="dim num">{n(sum > 0 ? (cur / sum) * 100 : 0)}%</span>
+                <span className="cmp-share">{n(sum > 0 ? (cur / sum) * 100 : 0)}%</span>
               )}
             </span>
           </>
@@ -418,7 +483,7 @@ function Compare({
         )
       })}
       {previous && (
-        <p className="dim vol-note">Thanh mờ là {PREV_LABEL[period]}, tính tới cùng thời điểm.</p>
+        <p className="vol-note">Thanh mờ là {PREV_LABEL[period]}, tính tới cùng thời điểm.</p>
       )}
     </div>
   )

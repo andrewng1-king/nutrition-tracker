@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useLayoutEffect, type CSSProperties, type ReactNode } from 'react'
 import { dateKey } from '../lib/dates'
 import { shiftDate } from '../lib/format'
 import { fullDate, type WeekDay } from '../lib/today'
@@ -12,6 +12,28 @@ const charWidth = (c: string) => (/[.,:]/.test(c) ? 0.25 : c === '/' ? 0.36 : 0.
 const textWidth = (s: string) => [...s].reduce((sum, c) => sum + charWidth(c), 0)
 /** Đơn vị nhỏ hơn con số chừng này lần. */
 const UNIT = 0.3
+
+/** Tab đang chọn mang cùng màu với màn đang xem. */
+export function useTone(tone: Tone) {
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.dataset.tone = tone
+    return () => {
+      delete root.dataset.tone
+    }
+  }, [tone])
+}
+
+/** Con số thật to. Số dài (12.400 kg) tự thu lại cho vừa bề ngang thay vì tràn khỏi màn. */
+export function ScoreNumber({ value, unit }: { value: string; unit: string }) {
+  const em = textWidth(value) + textWidth(unit) * UNIT + 0.1
+  return (
+    <p className="sb-score" style={{ '--em': em } as CSSProperties}>
+      {value}
+      <span className="sb-unit">{unit}</span>
+    </p>
+  )
+}
 
 /**
  * Bảng điểm của ngày: nền một màu, một con số thật to để vượt qua, và bảy ngày trong
@@ -39,8 +61,6 @@ export function Scoreboard({
   week: WeekDay[]
 }) {
   const today = dateKey()
-  // Số dài (12.400 kg) tự thu lại cho vừa bề ngang thay vì tràn khỏi màn.
-  const em = textWidth(value) + textWidth(unit) * UNIT + 0.1
 
   return (
     <section className="sb" data-tone={tone}>
@@ -62,10 +82,7 @@ export function Scoreboard({
       </header>
 
       <h1 className="sb-title">{title}</h1>
-      <p className="sb-score" style={{ '--em': em } as CSSProperties}>
-        {value}
-        <span className="sb-unit">{unit}</span>
-      </p>
+      <ScoreNumber value={value} unit={unit} />
       <p className="sb-note">{note}</p>
 
       <div className="sb-week" role="group" aria-label="Các ngày trong tuần">

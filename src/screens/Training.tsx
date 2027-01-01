@@ -1,25 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ExerciseForm } from '../components/ExerciseForm'
 import { ExerciseList } from '../components/ExerciseList'
-import { IconCheck, IconChevron } from '../components/icons'
 import { LiftSession } from '../components/LiftSession'
-import { ModeCards } from '../components/ModeCards'
 import { Page } from '../components/Page'
 import { ProgressSheet } from '../components/ProgressSheet'
 import { RunProgress } from '../components/RunProgress'
+import { ScoreFoot, useTone } from '../components/Scoreboard'
 import { SessionReview } from '../components/SessionReview'
 import { Sheet } from '../components/Sheet'
 import { Strength } from '../components/Strength'
+import { ModeTabs, type TrainMode } from '../components/TrainBoard'
 import type { LiftDraft } from '../lib/draft'
 import { dayLabel, n } from '../lib/format'
 import { useData } from '../lib/hooks'
-import { isSessionLocked, liftDates, summarize, volumeShort } from '../lib/lift'
+import { isSessionLocked, liftDates, summarize } from '../lib/lift'
 import { dateKey } from '../lib/dates'
-import { sessionLabel } from '../lib/muscles'
-import { activeExercises, exerciseMap, getDay, setLiftDone } from '../lib/storage'
+import { sessionGroups } from '../lib/muscles'
+import { exerciseMap, getDay, setLiftDone } from '../lib/storage'
+import { workoutTitle } from '../lib/today'
 import type { Exercise, LiftMode } from '../lib/types'
-
-type Sub = LiftMode | 'run'
 
 export function Training({
   onOpenDay,
@@ -31,16 +30,17 @@ export function Training({
   resume?: LiftDraft | null
   onResumed?: () => void
 }) {
-  const [sub, setSub] = useState<Sub>(resume?.mode ?? 'gym')
+  const [sub, setSub] = useState<TrainMode>(resume?.mode ?? 'gym')
 
   useEffect(() => {
     if (resume) setSub(resume.mode)
   }, [resume])
 
+  useTone(sub)
+
   return (
-    <div className="screen">
-      <h1 className="h1">Bài tập</h1>
-      <ModeCards active={sub} onSelect={setSub} />
+    <div className="today train" data-tone={sub}>
+      <ModeTabs active={sub} onSelect={setSub} />
       {sub === 'run' ? (
         <RunProgress onOpenDay={onOpenDay} />
       ) : (
@@ -75,10 +75,6 @@ function LiftModeView({
   const [editing, setEditing] = useState<Exercise | null>(null)
   const [creating, setCreating] = useState(false)
   const [progress, setProgress] = useState<Exercise | null>(null)
-  const exerciseCount = useMemo(
-    () => activeExercises(data).filter((ex) => ex.mode === mode).length,
-    [data, mode],
-  )
 
   // Buổi đã chốt thì bấm vào chỉ xem tổng kết; buổi còn mở thì vào thẳng trang sửa.
   const openDate = (date: string) => {
@@ -94,72 +90,42 @@ function LiftModeView({
   }, [resume, onResumed])
 
   // Buổi hôm nay chỉ tính phần thuộc đúng chế độ đang xem.
-  const todaysLifts = (day.lifts ?? []).filter(
-    (e) => exById.get(e.exerciseId)?.mode === mode,
-  )
-  const todaysPlan = (day.plan ?? []).filter((p) => exById.get(p.exerciseId)?.mode === mode)
-  const summary = summarize(todaysLifts, exById, data.settings.weightKg)
-  const label = sessionLabel(todaysLifts.length > 0 ? todaysLifts : todaysPlan, exById)
+  const belongs = (e: { exerciseId: string }) => exById.get(e.exerciseId)?.mode === mode
+  const started = (day.lifts ?? []).some(belongs) || (day.plan ?? []).some(belongs)
   const locked = isSessionLocked(day, mode, exById, today)
 
   return (
     <>
-      <section className="card">
-        <div className="between" style={{ marginBottom: 10 }}>
-          <h2 className="h2">
-            {dayLabel(today)}
-            {label ? ` · ${label}` : ''}
-          </h2>
-          {todaysLifts.length > 0 && (
-            <span className="dim num">{volumeShort(summary.volume)} kg</span>
-          )}
-        </div>
+      <Strength mode={mode}>
+        <SessionHistory mode={mode} onOpen={openDate} />
+      </Strength>
 
-        {todaysLifts.length === 0 ? (
-          <p className="empty" style={{ padding: '10px 0 14px' }}>
-            {todaysPlan.length > 0
-              ? `Đã lên kế hoạch ${todaysPlan.length} bài — mở ra tick từng set.`
-              : 'Hôm nay chưa log buổi nào.'}
-          </p>
-        ) : (
-          <div className="grid4" style={{ textAlign: 'center', marginBottom: 12 }}>
-            <Stat label="bài" value={n(summary.exercises)} />
-            <Stat label="set" value={n(summary.sets)} />
-            <Stat label="rep" value={n(summary.reps)} />
-            <Stat label="volume" value={volumeShort(summary.volume)} />
-          </div>
-        )}
-
+      <ScoreFoot>
         {locked ? (
-          <button className="btn full done-cta" onClick={() => setReview(today)}>
-            <IconCheck className="ico" />
-            Đã hoàn thành · Xem tổng kết
+          <button className="sb-btn main" onClick={() => setReview(today)}>
+            Xem buổi hôm nay
           </button>
         ) : (
-          <button className="btn primary full" onClick={() => setSession({ date: today })}>
-            {todaysLifts.length > 0 || todaysPlan.length > 0
-              ? 'Tiếp tục buổi hôm nay'
-              : 'Bắt đầu buổi tập hôm nay'}
+          <button
+            className="sb-btn main"
+            data-tone={mode}
+            onClick={() => setSession({ date: today })}
+          >
+            {started ? 'Tập tiếp' : mode === 'gym' ? 'Tập gym' : 'Tập calisthenic'}
           </button>
         )}
-      </section>
-
-      <Strength mode={mode} />
-
-      <SessionHistory mode={mode} onOpen={openDate} />
-
-      <button className="card list-link" onClick={() => setBrowsing(true)}>
-        <span className="h2">Danh sách bài · {exerciseCount}</span>
-        <IconChevron className="ico" />
-      </button>
+        <button className="sb-btn" onClick={() => setBrowsing(true)}>
+          Các bài
+        </button>
+      </ScoreFoot>
 
       {browsing && (
         <Page
           title="Danh sách bài"
           onBack={() => setBrowsing(false)}
           action={
-            <button className="btn sm" onClick={() => setCreating(true)}>
-              + Bài mới
+            <button className="sb-btn small" onClick={() => setCreating(true)}>
+              Thêm bài
             </button>
           }
         >
@@ -227,6 +193,7 @@ const PAGE = 6
 function SessionHistory({ mode, onOpen }: { mode: LiftMode; onOpen: (date: string) => void }) {
   const data = useData()
   const exById = useMemo(() => exerciseMap(data), [data])
+  const today = dateKey()
   const [limit, setLimit] = useState(PAGE)
   const dates = useMemo(
     () => liftDates(data, mode, exById).reverse(),
@@ -236,52 +203,36 @@ function SessionHistory({ mode, onOpen }: { mode: LiftMode; onOpen: (date: strin
   if (dates.length === 0) return null
 
   return (
-    <section className="card">
-      <h2 className="h2" style={{ marginBottom: 4 }}>
-        Các buổi đã tập · {dates.length}
-      </h2>
-      <div className="list">
-        {dates.slice(0, limit).map((date) => {
-          const day = data.days[date]
-          const entries = (day?.lifts ?? []).filter(
-            (e) => exById.get(e.exerciseId)?.mode === mode,
-          )
-          const s = summarize(entries, exById, data.settings.weightKg)
-          const label = sessionLabel(entries, exById)
-          return (
-            <button key={date} className="list-item" onClick={() => onOpen(date)}>
-              <span className="grow">
-                <span className="truncate lift-name" style={{ display: 'block' }}>
-                  {dayLabel(date)}
-                  {label ? ` · ${label}` : ''}
-                  <span className="dim"> · {s.exercises} bài · {s.sets} set</span>
-                </span>
-              </span>
-              <span className="entry-kcal">
-                {volumeShort(s.volume)}
-                <br />
-                <span className="dim">kg</span>
-              </span>
-            </button>
-          )
-        })}
+    <section>
+      <div className="log-head">
+        <h2>Các buổi đã tập</h2>
+        <span>{dates.length} buổi</span>
       </div>
+      {dates.slice(0, limit).map((date) => {
+        const day = data.days[date]
+        const entries = (day?.lifts ?? []).filter((e) => exById.get(e.exerciseId)?.mode === mode)
+        const s = summarize(entries, exById, data.settings.weightKg)
+        const open = !isSessionLocked(day, mode, exById, today)
+        return (
+          <button key={date} className="log-row" onClick={() => onOpen(date)}>
+            <span>
+              <span className="sb-ex">{workoutTitle(sessionGroups(entries, exById))}</span>
+              <span className="sb-sub">
+                {dayLabel(date)}, {s.exercises} bài, {s.sets} set{open ? ', đang dở' : ''}
+              </span>
+            </span>
+            <span className="log-num">
+              {n(s.volume)}
+              <small> kg</small>
+            </span>
+          </button>
+        )
+      })}
       {dates.length > limit && (
-        <button className="btn sm full" onClick={() => setLimit((l) => l + PAGE * 2)}>
+        <button className="log-more" onClick={() => setLimit((l) => l + PAGE * 2)}>
           Xem thêm {Math.min(PAGE * 2, dates.length - limit)} buổi
         </button>
       )}
     </section>
-  )
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <div className="num" style={{ fontSize: 18, fontWeight: 700 }}>
-        {value}
-      </div>
-      <div className="dim">{label}</div>
-    </div>
   )
 }
