@@ -96,14 +96,19 @@ buổi đã tập giữ nguyên số liệu. Lấy lại ở mục **Bài đã x
 
 ## Buổi tập tạ
 
-- **Nhập set**: mỗi ô kg và rep có nút − / +. Kg nhảy 2,5 mỗi lần bấm, đổi riêng cho từng bài ở
-  **Sửa bài** (máy cáp nấc 5 kg, tạ đơn nhảy 2 kg…). Nhấn giữ thì số chạy liên tục.
+Trang buổi tập dùng chung bảng điểm với màn Hôm nay: nền lime cho tạ, cam cho calisthenic. Con số
+to là tổng tạ buổi trước, rồi đổi thành tổng tạ đang lên kèm số kg còn thiếu. Nút màu ở đáy luôn là
+việc kế tiếp: bài tiếp theo, hết bài thì đi bộ dốc, xong cả thì hoàn thành. **Hoàn thành** có sẵn
+bên cạnh từ set đầu tiên.
+
+- **Nhập set**: set đang tập là mảng màu lớn, ghi kèm số của đúng set đó lần
+  trước. Kg và rep có nút − / +. Kg nhảy 2,5 mỗi lần bấm, đổi riêng cho từng bài ở **Sửa bài** (máy cáp nấc 5 kg, tạ đơn nhảy 2 kg…). Nhấn giữ thì số chạy liên tục.
 - **Tick từng set**: tập xong set nào tick set đó, set đã tick vào log ngay. Bấm Lưu mà còn set
   đã điền chưa tick thì app hỏi tick hết hay chỉ giữ set đã tick.
-- **Dropset**: bấm số thứ tự set → **Thêm nấc drop**, kg gợi ý giảm ~20%. Cả chuỗi tính là một
+- **Dropset**: bấm **Drop** trên set đang tập, kg gợi ý giảm ~20%. Cả chuỗi tính là một
   set, volume cộng mọi nấc, 1RM/top set chỉ đọc set chính.
-- **Lần trước**: chọn nhóm buổi (VD Kéo) khi hôm nay chưa log gì, app hiện buổi Kéo gần nhất.
-  **Log sẵn** đưa các bài đó vào kế hoạch; set chỉ vào log khi được tick, nên bỏ bài giữa chừng
+- **Lặp lại buổi gần đây**: hôm nay chưa chọn gì thì trang buổi tập hiện ba buổi gần nhất.
+  **Log sẵn** đưa các bài của buổi đó vào kế hoạch; set chỉ vào log khi được tick, nên bỏ bài giữa chừng
   không làm sai lịch sử.
 - **Buổi mẫu**: log xong bấm **Lưu thành buổi mẫu** và đặt tên. Mẫu nhớ bài và số set, còn kg/rep
   lấy từ lần tập gần nhất mỗi khi dùng. Quản lý ở **Cài đặt → Buổi tập mẫu**.

@@ -5,6 +5,8 @@ import { parseKg } from '../lib/lift'
 import { kgInput } from '../lib/setRows'
 import { getDay, setWalk } from '../lib/storage'
 import { DEFAULT_WALK, lastWalk, walkBurnKcal } from '../lib/walk'
+import { Page } from './Page'
+import { ScoreNumber } from './Scoreboard'
 import { Stepper } from './Stepper'
 
 /**
@@ -26,37 +28,38 @@ export function WalkForm({ date, onDone }: { date: string; onDone: () => void })
   const valid = m > 0 && s > 0
 
   return (
-    <>
-      <div className="col" style={{ gap: 14 }}>
-        <div className="field">
-          <span className="field-label">Thời gian</span>
-          <Stepper size="lg" value={minutes} step={5} integer unit="phút" label="số phút" onChange={setMinutes} />
+    <Page
+      title="Đi bộ dốc"
+      onBack={onDone}
+      tone="gym"
+      board={
+        <section className="sb" data-tone="gym">
+          <ScoreNumber value={valid ? n(kcal) : '0'} unit="kcal" />
+          <p className="sb-note">
+            Đốt thêm, ước tính theo {n(data.settings.weightKg)} kg. Đã trừ phần cơ thể tự đốt lúc
+            đứng yên.
+          </p>
+        </section>
+      }
+    >
+      <div className="walk-fields">
+        <div>
+          <span>Thời gian</span>
+          <Stepper value={minutes} step={5} integer unit="phút" label="số phút" onChange={setMinutes} />
         </div>
-        <div className="field">
-          <span className="field-label">Độ dốc</span>
-          <Stepper size="lg" value={incline} step={0.5} unit="%" label="độ dốc" onChange={setIncline} />
+        <div>
+          <span>Độ dốc</span>
+          <Stepper value={incline} step={0.5} unit="%" label="độ dốc" onChange={setIncline} />
         </div>
-        <div className="field">
-          <span className="field-label">Tốc độ</span>
-          <Stepper size="lg" value={speed} step={0.5} unit="km/h" label="tốc độ" onChange={setSpeed} />
+        <div>
+          <span>Tốc độ</span>
+          <Stepper value={speed} step={0.5} unit="km/h" label="tốc độ" onChange={setSpeed} />
         </div>
-      </div>
-
-      <div className="card ink">
-        <div className="between">
-          <span className="muted">Đốt thêm</span>
-          <span className="num" style={{ fontSize: 22, fontWeight: 700 }}>
-            {valid ? `≈ ${n(kcal)}` : '—'} <span className="dim" style={{ fontSize: 13 }}>kcal</span>
-          </span>
-        </div>
-        <p className="dim" style={{ margin: '8px 0 0' }}>
-          Đã trừ phần cơ thể tự đốt lúc đứng yên, tính theo{' '}
-          {n(data.settings.weightKg)} kg.
-        </p>
       </div>
 
       <button
-        className="btn primary full"
+        className="sb-btn main"
+        data-tone="gym"
         disabled={!valid}
         onClick={() => {
           setWalk(date, { minutes: m, speedKmh: s, inclinePct: Math.max(0, i), burnKcal: kcal })
@@ -67,16 +70,18 @@ export function WalkForm({ date, onDone }: { date: string; onDone: () => void })
       </button>
 
       {existing && (
-        <button
-          className="btn danger full"
-          onClick={() => {
-            setWalk(date, undefined)
-            onDone()
-          }}
-        >
-          Xoá đi bộ dốc
-        </button>
+        <div className="ws-links">
+          <button
+            className="danger"
+            onClick={() => {
+              setWalk(date, undefined)
+              onDone()
+            }}
+          >
+            Xoá đi bộ dốc
+          </button>
+        </div>
       )}
-    </>
+    </Page>
   )
 }

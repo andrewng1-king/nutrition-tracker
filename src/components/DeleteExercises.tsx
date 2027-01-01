@@ -18,15 +18,15 @@ export function DeleteExercises({
   return (
     <Popup label="Xoá bài khỏi app" onClose={onClose}>
       <IconTrash className="popup-ico danger" />
-      <p style={{ margin: 0, textAlign: 'center', fontWeight: 600 }}>
+      <p className="pop-title">
         {one ? `Xoá “${exercises[0].name}” khỏi app?` : `Xoá ${exercises.length} bài khỏi app?`}
       </p>
       {!one && (
-        <p className="muted" style={{ margin: 0, textAlign: 'center' }}>
+        <p className="pop-text">
           {exercises.map((ex) => ex.name).join(', ')}
         </p>
       )}
-      <p className="muted" style={{ margin: 0, textAlign: 'center' }}>
+      <p className="pop-text">
         {one ? 'Bài này' : 'Các bài này'} sẽ không còn trong danh sách, buổi mẫu và gợi ý. Những
         buổi đã tập giữ nguyên số liệu, và bạn khôi phục được ở cuối danh sách bài.
       </p>

@@ -6,7 +6,6 @@ import {
   GEAR_LABELS,
   e1rm,
   asLogged,
-  entryVolume,
   isBodyweight,
   kgStepFor,
   lastSetsFor,
@@ -15,14 +14,12 @@ import {
   planWithTargets,
   priorBestE1rm,
   recentSessions,
-  setLabel,
   setReps,
   setVolume,
   shortSet,
   suggestDropKg,
   summarize,
   usableItems,
-  volumeShort,
 } from '../lib/lift'
 import { dateKey } from '../lib/dates'
 import { LIFT_GROUP_LABELS, sessionLabel } from '../lib/muscles'
@@ -49,15 +46,16 @@ import {
   setLiftEntry,
   setWalk,
 } from '../lib/storage'
+import { beatNote, planAsEntries, sessionToBeat, shortLoad, workoutName } from '../lib/today'
 import type { AppData, Exercise, LiftEntry, LiftMode, LiftSet, PlanItem } from '../lib/types'
 import { walkLabel } from '../lib/walk'
 import { ExerciseForm } from './ExerciseForm'
 import { FinishSession } from './FinishSession'
 import { GroupFilter, NO_FILTER, matchesFilter } from './GroupFilter'
-import { IconArrowDown, IconCheck, IconTrash, IconWalk, IconX } from './icons'
+import { IconArrowDown, IconCheck, IconTrash, IconX } from './icons'
 import { Page } from './Page'
 import { RestBar } from './RestBar'
-import { Stat } from './Stat'
+import { ScoreNumber } from './Scoreboard'
 import { Stepper } from './Stepper'
 import { useSetDrag } from './useSetDrag'
 import { useSetSwipe } from './useSetSwipe'
@@ -112,7 +110,7 @@ export function LiftSession({
 
   if (view.kind === 'pick') {
     return (
-      <Page title="Chọn bài" onBack={toSession}>
+      <Page title="Chọn bài" onBack={toSession} tone={mode}>
         <PickView
           exercises={exercises}
           date={date}
@@ -129,7 +127,11 @@ export function LiftSession({
     const back = () =>
       setView(view.exerciseId ? { kind: 'edit', exerciseId: view.exerciseId } : { kind: 'pick' })
     return (
-      <Page title={view.exerciseId ? 'Sửa bài tập' : 'Bài tập mới'} onBack={back}>
+      <Page
+        title={view.exerciseId ? 'Sửa bài tập' : 'Bài tập mới'}
+        onBack={back}
+        tone={mode}
+      >
         <ExerciseForm
           existing={view.exerciseId ? exById.get(view.exerciseId) : undefined}
           defaultGroup={mode === 'calisthenic' ? 'back' : 'chest'}
@@ -149,30 +151,38 @@ export function LiftSession({
       return null
     }
     return (
-      <Page title={ex.name} onBack={toSession} footer={restBar}>
+      <Page
+        title={ex.name}
+        onBack={toSession}
+        footer={restBar}
+        tone={mode}
+        action={
+          <button
+            className="sb-btn small"
+            onClick={() => setView({ kind: 'form', exerciseId: ex.id })}
+          >
+            Sửa bài
+          </button>
+        }
+      >
         <SetEditor
           key={ex.id}
           ex={asLogged(ex, lifts.find((e) => e.exerciseId === ex.id))}
           date={date}
           planned={plan.find((p) => p.exerciseId === ex.id)?.sets}
           onDone={toSession}
-          onEditExercise={() => setView({ kind: 'form', exerciseId: ex.id })}
         />
       </Page>
     )
   }
 
   if (view.kind === 'walk') {
-    return (
-      <Page title="Đi bộ dốc" onBack={toSession}>
-        <WalkForm date={date} onDone={toSession} />
-      </Page>
-    )
+    return <WalkForm date={date} onDone={toSession} />
   }
 
   if (view.kind === 'save-template') {
     return (
-      <Page title="Lưu thành buổi mẫu" onBack={toSession}>
+      <Page title="Lưu thành buổi mẫu" onBack={toSession} tone={mode}>
         <SaveTemplateView
           data={data}
           mode={mode}
@@ -184,11 +194,12 @@ export function LiftSession({
     )
   }
 
-  const total = summarize(lifts, exById, bodyKg)
+  const total = Math.round(summarize(lifts, exById, bodyKg).volume)
   const rows = sessionRows(lifts, plan, exById)
   const unlogged = plan.filter((p) => !lifts.some((e) => e.exerciseId === p.exerciseId))
   const fresh = lifts.length === 0 && plan.length === 0
   const title = mode === 'gym' ? 'Buổi tập tạ' : 'Buổi calisthenic'
+  const hasDraft = (id: string) => Boolean(drafts[`${date}|${id}`])
   // Set đã điền mà chưa tick, nằm trong nháp — vẫn đủ để bấm hoàn thành.
   const pendingSets = Object.values(drafts)
     .filter((d) => d.date === date && inMode(d.exerciseId))
@@ -197,156 +208,183 @@ export function LiftSession({
       return sum + (ex ? pendingIndexes(d.rows, isBodyweight(ex)).length : 0)
     }, 0)
   const canFinish = lifts.length > 0 || pendingSets > 0
-  // Đi bộ dốc làm sau phần tạ, nên chỉ mời khi đã có bài. Chưa đi thì đi bộ là việc
-  // kế tiếp (lime), hoàn thành lùi xuống nút trắng; đi rồi thì hoàn thành lại là lime.
   const walk = mode === 'gym' ? day.walk : undefined
   const offerWalk = mode === 'gym' && canFinish && !walk
+  // Việc kế tiếp là nút màu: bài đang dở hoặc bài chưa tập, hết bài thì đi bộ dốc,
+  // xong cả thì hoàn thành. Hoàn thành lúc nào cũng có, lùi xuống nút xám khi còn việc.
+  const next = rows.find((r) => hasDraft(r.ex.id)) ?? rows.find((r) => !r.entry)
+
+  // Cùng con số và cùng câu với bảng Hôm nay: buổi phải vượt, rồi tổng tạ đang lên.
+  const whole = [...lifts, ...planAsEntries(unlogged)]
+  const beat = sessionToBeat(data, mode, date, whole, exById, lifts)
+  const score =
+    lifts.length > 0
+      ? { value: n(total), unit: 'kg' }
+      : beat
+        ? { value: n(Math.round(beat.volume)), unit: 'kg' }
+        : { value: n(plan.reduce((sum, p) => sum + p.sets.length, 0)), unit: 'set' }
+
+  // Popup hoàn thành đang mở thì cả hàng nút tắt: nền đã mờ mà nút vẫn sáng trông như
+  // còn bấm được.
+  const finishBtn = (main: boolean) => (
+    <button
+      className={`sb-btn${main ? ' main' : ''}`}
+      data-tone={main ? mode : undefined}
+      aria-label="Hoàn thành buổi tập"
+      disabled={finishing}
+      onClick={() => setFinishing(true)}
+    >
+      {main ? 'Hoàn thành buổi tập' : 'Hoàn thành'}
+    </button>
+  )
 
   return (
     <Page
-      title={date === dateKey() ? title : `${title} · ${dayLabel(date)}`}
+      title={date === dateKey() ? title : `${title}, ${dayLabel(date)}`}
       onBack={onClose}
+      tone={mode}
+      board={
+        fresh ? undefined : (
+          <section className="sb" data-tone={mode}>
+            <h1 className="sb-title">{workoutName(data, mode, whole, exById)}</h1>
+            <ScoreNumber {...score} />
+            <p className="sb-note">
+              {beatNote(beat, mode, date < dateKey(), lifts.length > 0 ? 'active' : 'todo')}
+            </p>
+          </section>
+        )
+      }
       footer={
-        (restBar || canFinish) && (
-          <>
-            {restBar}
-            {offerWalk && (
+        <>
+          {restBar}
+          <div className="ws-foot">
+            {next ? (
               <button
-                className="btn primary full"
+                className="sb-btn main ws-next"
+                data-tone={mode}
+                disabled={finishing}
+                onClick={() => setView({ kind: 'edit', exerciseId: next.ex.id })}
+              >
+                <span>{hasDraft(next.ex.id) ? 'Tập tiếp' : 'Bài tiếp theo'}</span>
+                <b>{next.ex.name}</b>
+              </button>
+            ) : offerWalk ? (
+              <button
+                className="sb-btn main"
+                data-tone={mode}
                 disabled={finishing}
                 onClick={() => setView({ kind: 'walk' })}
               >
                 Đi bộ dốc
               </button>
+            ) : (
+              !canFinish && (
+                <button
+                  className="sb-btn main"
+                  data-tone={mode}
+                  onClick={() => setView({ kind: 'pick' })}
+                >
+                  + Thêm bài
+                </button>
+              )
             )}
-            {canFinish && (
-              // Popup hoàn thành đang mở thì nút này tắt hẳn: nền đã mờ mà nút lime vẫn
-              // sáng trông như còn bấm được.
-              <button
-                className={`btn full ${offerWalk ? 'light' : 'primary'}`}
-                disabled={finishing}
-                onClick={() => setFinishing(true)}
-              >
-                Hoàn thành buổi tập
-              </button>
-            )}
-          </>
-        )
+            {canFinish && finishBtn(!next && !offerWalk)}
+          </div>
+        </>
       }
     >
       {fresh && <StartSession data={data} date={date} mode={mode} exById={exById} />}
 
-      {lifts.length > 0 && (
-        <div className="card ink">
-          <div className="grid4" style={{ textAlign: 'center' }}>
-            <Stat label="bài" value={n(total.exercises)} />
-            <Stat label="set" value={n(total.sets)} />
-            <Stat label="rep" value={n(total.reps)} />
-            <Stat label="volume" value={volumeShort(total.volume)} unit="kg" />
-          </div>
-        </div>
-      )}
-
       {(rows.length > 0 || walk) && (
-        <div className="list">
+        <div className="ws-rows">
           {rows.map(({ ex, entry, planned }) => {
-            const hasDraft = Boolean(drafts[`${date}|${ex.id}`])
+            const done = entry?.sets.length ?? 0
             return (
               <button
                 key={ex.id}
-                className={`list-item${entry ? '' : ' planned'}`}
+                className="list-item ws-row"
+                data-done={(entry && !hasDraft(ex.id)) || undefined}
                 onClick={() => setView({ kind: 'edit', exerciseId: ex.id })}
               >
                 <span className="grow">
-                  <span className="row" style={{ gap: 6 }}>
-                    <span className="truncate lift-name">{ex.name}</span>
-                    {hasDraft && <span className="badge moderate">nháp</span>}
-                    {!entry && <span className="badge est">kế hoạch</span>}
-                  </span>
-                  <span className="dim num">
+                  <span className="sb-ex">{ex.name}</span>
+                  <span className="ws-sets num">
                     {entry
                       ? entry.sets.map((s) => shortSet(s)).join('  ·  ')
                       : planLabel(planned ?? [])}
                   </span>
+                  {hasDraft(ex.id) && <span className="sb-sub">Đang nhập dở</span>}
                 </span>
-                <span className="entry-kcal">
-                  {planned ? (
-                    <>
-                      {entry?.sets.length ?? 0}/{planned.length}
-                      <br />
-                      <span className="dim">set</span>
-                    </>
-                  ) : (
-                    <>
-                      {volumeShort(entry ? entryVolume(ex, entry, bodyKg) : 0)}
-                      <br />
-                      <span className="dim">kg</span>
-                    </>
-                  )}
+                <span className="ws-count">
+                  {planned ? `${done}/${planned.length}` : done}
+                  <small>set</small>
                 </span>
               </button>
             )
           })}
           {walk && (
-            <button className="list-item walk-item" onClick={() => setView({ kind: 'walk' })}>
+            <button
+              className="list-item ws-row"
+              data-done
+              onClick={() => setView({ kind: 'walk' })}
+            >
               <span className="grow">
-                <span className="row" style={{ gap: 6 }}>
-                  <IconWalk className="ico walk-ico" />
-                  <span className="truncate lift-name">Đi bộ dốc</span>
-                </span>
-                <span className="dim num">{walkLabel(walk)}</span>
+                <span className="sb-ex">Đi bộ dốc</span>
+                <span className="ws-sets num">{walkLabel(walk)}</span>
               </span>
-              <span className="entry-kcal">
-                +{n(walk.burnKcal)}
-                <br />
-                <span className="dim">kcal</span>
+              <span className="ws-count">
+                {n(walk.burnKcal)}
+                <small>kcal</small>
               </span>
             </button>
           )}
         </div>
       )}
 
-      <button
-        className={`btn full${canFinish ? '' : ' primary'}`}
-        onClick={() => setView({ kind: 'pick' })}
-      >
-        + Thêm bài
-      </button>
-
-      {unlogged.length > 0 && (
-        <button
-          className="btn full"
-          onClick={() =>
-            clearPlan(
-              date,
-              unlogged.map((p) => p.exerciseId),
-            )
-          }
-        >
-          Bỏ {unlogged.length} bài chưa tập khỏi kế hoạch
-        </button>
+      {(!fresh || canFinish) && (
+        <div className="ws-add">
+          <button className="sb-btn" onClick={() => setView({ kind: 'pick' })}>
+            + Thêm bài
+          </button>
+          {offerWalk && (next || fresh) && (
+            <button className="sb-btn" onClick={() => setView({ kind: 'walk' })}>
+              + Đi bộ dốc
+            </button>
+          )}
+        </div>
       )}
 
-      {lifts.length > 0 && (
-        <button className="btn full" onClick={() => setView({ kind: 'save-template' })}>
-          Lưu thành buổi mẫu
-        </button>
-      )}
-
-      {(lifts.length > 0 || plan.length > 0) && (
-        <button
-          className="btn danger full"
-          onClick={() => {
-            const ids = [...lifts.map((e) => e.exerciseId), ...plan.map((p) => p.exerciseId)]
-            clearWorkout(date, ids, mode)
-            clearDrafts(date, ids)
-            if (walk) setWalk(date, undefined)
-            clearRest()
-            onClose()
-          }}
-        >
-          Xoá cả buổi tập
-        </button>
+      {!fresh && (
+        <div className="ws-links">
+          {lifts.length > 0 && (
+            <button onClick={() => setView({ kind: 'save-template' })}>Lưu thành buổi mẫu</button>
+          )}
+          {unlogged.length > 0 && (
+            <button
+              onClick={() =>
+                clearPlan(
+                  date,
+                  unlogged.map((p) => p.exerciseId),
+                )
+              }
+            >
+              Bỏ {unlogged.length} bài chưa tập khỏi kế hoạch
+            </button>
+          )}
+          <button
+            className="danger"
+            onClick={() => {
+              const ids = [...lifts.map((e) => e.exerciseId), ...plan.map((p) => p.exerciseId)]
+              clearWorkout(date, ids, mode)
+              clearDrafts(date, ids)
+              if (walk) setWalk(date, undefined)
+              clearRest()
+              onClose()
+            }}
+          >
+            Xoá cả buổi tập
+          </button>
+        </div>
       )}
 
       {finishing && (
@@ -414,11 +452,9 @@ function StartSession({
   return (
     <>
       {recent.length > 0 ? (
-        <div className="card start-card col">
-          <h3 className="h2">Lặp lại buổi gần đây</h3>
-          <p className="muted" style={{ margin: 0 }}>
-            Log sẵn bài và set của một buổi cũ, hôm nay chỉ việc tick từng set.
-          </p>
+        <section className="ws-start">
+          <h2>Lặp lại buổi gần đây</h2>
+          <p>Log sẵn bài và set của một buổi cũ, hôm nay chỉ việc tick từng set.</p>
           <div className="list">
             {recent.map((s) => {
               const entries = s.entries.filter((e) => !exById.get(e.exerciseId)?.deleted)
@@ -426,15 +462,15 @@ function StartSession({
               return (
                 <div key={s.date} className="list-item compact">
                   <span className="grow">
-                    <span className="truncate lift-name" style={{ display: 'block' }}>
+                    <span className="sb-ex">
                       {sessionLabel(s.entries, exById) || 'Buổi tập'}
                     </span>
-                    <span className="dim">
-                      {weekday(s.date)} {shortDate(s.date)} · {entries.length} bài · {sets} set
+                    <span className="sb-sub">
+                      {weekday(s.date)} {shortDate(s.date)}, {entries.length} bài, {sets} set
                     </span>
                   </span>
                   <button
-                    className="btn sm"
+                    className="sb-btn small"
                     disabled={entries.length === 0}
                     onClick={() => addToPlan(date, planFromSession({ ...s, entries }))}
                   >
@@ -444,17 +480,17 @@ function StartSession({
               )
             })}
           </div>
-        </div>
+        </section>
       ) : (
-        <p className="muted" style={{ margin: 0 }}>
-          Chưa có buổi nào trước {dayLabel(date).toLowerCase()} để lặp lại — bấm Thêm bài để
+        <p className="ws-hint">
+          Chưa có buổi nào trước {dayLabel(date).toLowerCase()} để lặp lại. Bấm Thêm bài để
           bắt đầu.
         </p>
       )}
 
       {templates.length > 0 && (
-        <div className="card col">
-          <h3 className="h2">Buổi mẫu</h3>
+        <section className="ws-start">
+          <h2>Buổi mẫu</h2>
           <div className="list">
             {templates.map((t) => {
               const items = usableItems(t.items, exById)
@@ -466,16 +502,14 @@ function StartSession({
               return (
                 <div key={t.id} className="list-item compact">
                   <span className="grow">
-                    <span className="truncate lift-name" style={{ display: 'block' }}>
-                      {t.name}
-                    </span>
-                    <span className="dim">
-                      {label ? `${label} · ` : ''}
-                      {items.length} bài · {sets} set
+                    <span className="sb-ex">{t.name}</span>
+                    <span className="sb-sub">
+                      {label && label !== t.name ? `${label}, ` : ''}
+                      {items.length} bài, {sets} set
                     </span>
                   </span>
                   <button
-                    className="btn sm"
+                    className="sb-btn small"
                     disabled={items.length === 0}
                     onClick={() => addToPlan(date, planWithTargets(data, t, date, exById))}
                   >
@@ -485,7 +519,7 @@ function StartSession({
               )
             })}
           </div>
-        </div>
+        </section>
       )}
     </>
   )
@@ -533,15 +567,18 @@ function SaveTemplateView({
           autoFocus
         />
       </div>
-      <p className="dim" style={{ margin: 0 }}>
-        Mẫu chỉ nhớ bài và số set. Kg và rep lấy lại từ lần tập gần nhất mỗi khi dùng —
-        lên tạ rồi thì mẫu vẫn đúng, không phải lưu lại.
+      <p className="ws-hint">
+        Mẫu chỉ nhớ bài và số set. Kg và rep lấy lại từ lần tập gần nhất mỗi khi dùng, lên tạ
+        rồi thì mẫu vẫn đúng, không phải lưu lại.
       </p>
       <div className="list">
         {items.map((i) => (
           <div key={i.exerciseId} className="list-item compact">
-            <span className="grow truncate">{exById.get(i.exerciseId)?.name}</span>
-            <span className="dim num">{i.sets} set</span>
+            <span className="grow sb-ex">{exById.get(i.exerciseId)?.name}</span>
+            <span className="ws-count">
+              {i.sets}
+              <small>set</small>
+            </span>
           </div>
         ))}
       </div>
@@ -606,28 +643,29 @@ function PickView({
             return (
               <button key={ex.id} className="list-item" onClick={() => onPick(ex.id)}>
                 <span className="grow">
-                  <span className="row" style={{ gap: 6 }}>
-                    <span className="truncate lift-name">{ex.name}</span>
-                    {loggedIds.has(ex.id) ? (
-                      <span className="badge good">đã log</span>
-                    ) : (
-                      plannedIds.has(ex.id) && <span className="badge est">kế hoạch</span>
-                    )}
-                  </span>
-                  <span className="dim num">
-                    {LIFT_GROUP_LABELS[ex.group]} · {GEAR_LABELS[ex.gear]}
-                    {top
-                      ? ` · lần trước ${setLabel(asLogged(ex, last), top)} (${shortDate(last!.date)})`
-                      : ' · chưa tập lần nào'}
+                  <span className="sb-ex">{ex.name}</span>
+                  <span className="sb-sub">
+                    {LIFT_GROUP_LABELS[ex.group]}, {GEAR_LABELS[ex.gear].toLowerCase()}
+                    {loggedIds.has(ex.id)
+                      ? '. Đã tập trong buổi này'
+                      : plannedIds.has(ex.id) && '. Có trong buổi này'}
                   </span>
                 </span>
+                {top ? (
+                  <span className="pick-last">
+                    {shortLoad(asLogged(ex, last), top)}
+                    <small>{shortDate(last!.date)}</small>
+                  </span>
+                ) : (
+                  <span className="sb-sub">chưa tập</span>
+                )}
               </button>
             )
           })}
         </div>
       )}
 
-      <button className="btn full" onClick={onCreate}>
+      <button className="sb-btn" onClick={onCreate}>
         + Tạo bài mới
       </button>
     </>
@@ -644,9 +682,10 @@ const hasUnsaved = (rows: DraftRow[]) =>
   )
 
 /**
- * Bảng nhập set. Set đang tập mở thành thẻ lớn — kg và rep mỗi ô một dòng, nút
- * ± vuông đủ cho ngón cái — còn các set khác gọn một dòng "47,5 kg × 12", chạm
- * để mở sửa. Tick xong thì thẻ nhảy sang set kế và đồng hồ nghỉ chạy.
+ * Bảng nhập set. Set đang tập là một mảng màu tràn hai mép, kg và rep mỗi số một
+ * dòng thật to, kèm số của đúng set đó lần trước để vượt. Các set khác gọn một dòng
+ * "47,5 kg × 12", chạm để mở sửa. Tick xong thì mảng màu nhảy xuống set kế và đồng hồ
+ * nghỉ chạy.
  *
  * Thẻ dựng dọc chứ không xếp hai cụm − số + trên một hàng: màn hẹp (máy bật chữ
  * to / phóng màn hình chỉ còn ~280px) từng bóp ô số bằng nút ±, cắt "47,5" thành "47,".
@@ -656,13 +695,11 @@ function SetEditor({
   date,
   planned,
   onDone,
-  onEditExercise,
 }: {
   ex: Exercise
   date: string
   planned?: LiftSet[]
   onDone: () => void
-  onEditExercise: () => void
 }) {
   const data = useData()
   const existing = (getDay(date, data).lifts ?? []).find((e) => e.exerciseId === ex.id)
@@ -696,6 +733,12 @@ function SetEditor({
     },
   })
   const focus = focusIndex(rows, pick)
+  // Tick xong thì mảng màu nhảy xuống set kế: bài nhiều set phải cuộn theo cho thấy đủ.
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!touched.current) return
+    list.current?.querySelector('.set-card')?.scrollIntoView({ block: 'nearest' })
+  }, [focus])
   const dragStyle = (i: number) => {
     const offset = sort.offsetOf(i)
     return offset === undefined ? undefined : { transform: `translateY(${offset}px)` }
@@ -795,10 +838,14 @@ function SetEditor({
   const sets = rows.map(rowToSet).filter((s) => isValidSet(s, body))
   const volume = sets.reduce((sum, s) => sum + setVolume(ex, s, existing?.bodyKg ?? bodyKg), 0)
   const best = sets.reduce((b, s) => Math.max(b, e1rm(ex, s, bodyKg)), 0)
-  const isPr = best > 0 && record > 0 && best > record
+  // Kỷ lục chỉ là kỷ lục khi set đã tick; số điền sẵn mới là mục tiêu.
+  const doneBest = doneSets(rows, body).reduce((b, s) => Math.max(b, e1rm(ex, s, bodyKg)), 0)
+  const isPr = doneBest > 0 && record > 0 && doneBest > record
+  const wouldPr = best > 0 && record > 0 && best > record
 
   const pending = pendingIndexes(rows, body)
   const doneCount = doneSets(rows, body).length
+  const allDone = doneCount > 0 && focus === -1 && pending.length === 0
 
   const finish = () => {
     clearDraft(date, ex.id)
@@ -817,6 +864,15 @@ function SetEditor({
     const t = kg.trim()
     if (body) return t === '' || parseKg(t) === 0 ? ['tay không', ''] : [`+${t}`, 'kg']
     return [t || '—', kgUnit]
+  }
+
+  /** Số của đúng set này lần trước: thứ phải vượt, nằm ngay trên ô đang nhập. */
+  const lastNote = (i: number) => {
+    if (!last) return 'Lần đầu tập bài này'
+    const s = last.sets[i]
+    return s
+      ? `Lần trước ${shortLoad(asLogged(ex, last), s)}`
+      : `Lần trước chỉ ${last.sets.length} set`
   }
 
   /** Set không mở: một dòng tóm tắt. Lúc đang bị nhấc lên kéo, dòng này cũng là hình được kéo. */
@@ -882,15 +938,15 @@ function SetEditor({
         </button>
         <span className="set-card-title">
           Set {i + 1}
-          <span>{r.done ? 'đã xong' : 'đang tập'}</span>
+          {r.done && ', đã xong'}
+          <span>{lastNote(i)}</span>
         </span>
-        <button className="btn sm" onClick={() => addDrop(i)}>
-          <IconArrowDown className="ico drop-ico" />
+        <button className="set-drop" onClick={() => addDrop(i)}>
+          <IconArrowDown className="ico" />
           Drop
         </button>
       </div>
       <Stepper
-        size="lg"
         value={r.kg}
         step={step}
         unit={kgUnit}
@@ -898,7 +954,6 @@ function SetEditor({
         onChange={(v) => editField(i, 'kg', v)}
       />
       <Stepper
-        size="lg"
         value={r.reps}
         step={1}
         integer
@@ -939,7 +994,7 @@ function SetEditor({
           </button>
         </div>
       ))}
-      <button className={`btn full${r.done ? '' : ' primary'}`} onClick={() => toggleDone(i)}>
+      <button className="set-done" onClick={() => toggleDone(i)}>
         {r.done ? (
           'Bỏ tick set này'
         ) : (
@@ -954,13 +1009,7 @@ function SetEditor({
 
   return (
     <>
-      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <button className="btn sm" style={{ marginLeft: 'auto' }} onClick={onEditExercise}>
-          Sửa bài
-        </button>
-      </div>
-
-      <div className="set-list" data-dragging={sort.drag ? true : undefined}>
+      <div className="set-list" ref={list} data-dragging={sort.drag ? true : undefined}>
         {rows.map((r, i) => {
           const lifted = sort.drag?.from === i
           return (
@@ -996,13 +1045,13 @@ function SetEditor({
       </div>
 
       {hint && (
-        <p className="muted" style={{ margin: 0, color: 'var(--warn)' }}>
+        <p className="ws-hint warn" role="alert">
           {hint}
         </p>
       )}
 
       <button
-        className="btn full"
+        className="sb-btn"
         onClick={() => {
           change((prev) => {
             const tail = prev[prev.length - 1]
@@ -1018,47 +1067,60 @@ function SetEditor({
         + Thêm set
       </button>
 
-      <div className="card ink">
-        <div className="grid3" style={{ textAlign: 'center' }}>
-          <Stat label="set" value={n(sets.length)} />
-          <Stat label="volume" value={volumeShort(volume)} unit="kg" />
-          <Stat
-            label={body ? 'rep' : '1RM ước tính'}
-            value={
-              body
-                ? n(sets.reduce((sum, s) => sum + setReps(s), 0))
-                : best > 0
-                  ? n(best, 1)
-                  : '—'
-            }
-            unit={body ? undefined : 'kg'}
-          />
+      <dl className="figs">
+        <div>
+          <dt>Set</dt>
+          <dd>{n(sets.length)}</dd>
         </div>
-        {isPr && (
-          <p className="muted" style={{ margin: '12px 0 0', color: 'var(--lime)' }}>
-            Kỷ lục mới — hơn mức tốt nhất trước đó {n(best - record, 1)} kg.
+        <div>
+          <dt>{body ? 'Khối lượng' : 'Tổng tạ'}</dt>
+          <dd>
+            {n(Math.round(volume))}
+            <small>kg</small>
+          </dd>
+        </div>
+        <div>
+          <dt>{body ? 'Rep' : '1RM ước tính'}</dt>
+          <dd>
+            {body
+              ? n(sets.reduce((sum, s) => sum + setReps(s), 0))
+              : best > 0
+                ? n(best, 1)
+                : '—'}
+            {!body && best > 0 && <small>kg</small>}
+          </dd>
+        </div>
+      </dl>
+      {isPr ? (
+        <p className="ws-hint pr">
+          Kỷ lục mới, hơn mức tốt nhất trước đó {n(doneBest - record, 1)} kg.
+        </p>
+      ) : (
+        wouldPr && (
+          <p className="ws-hint">
+            Đạt mức này là kỷ lục mới, hơn {n(best - record, 1)} kg.
           </p>
-        )}
-      </div>
+        )
+      )}
 
       {ask ? (
-        <div className="card col">
-          <p className="muted" style={{ margin: 0 }}>
-            Còn {pending.length} set đã điền nhưng chưa tick.
-          </p>
-          <button className="btn primary full" onClick={tickAllAndFinish}>
+        <div className="ws-ask">
+          <p>Còn {pending.length} set đã điền nhưng chưa tick.</p>
+          <button className="sb-btn main" data-tone={ex.mode} onClick={tickAllAndFinish}>
             Tick hết và lưu {doneCount + pending.length} set
           </button>
-          <button className="btn full" onClick={finish}>
+          <button className="sb-btn" onClick={finish}>
             Chỉ giữ {doneCount} set đã tick
           </button>
-          <button className="btn full" onClick={() => setAsk(false)}>
+          <button className="sb-btn" onClick={() => setAsk(false)}>
             Quay lại
           </button>
         </div>
       ) : (
         <button
-          className="btn full"
+          // Tick hết rồi thì rời bài là việc kế tiếp, nút mới lên màu.
+          className={`sb-btn${allDone ? ' main' : ''}`}
+          data-tone={allDone ? ex.mode : undefined}
           disabled={doneCount === 0 && pending.length === 0}
           onClick={() => {
             if (pending.length === 0) finish()
@@ -1068,22 +1130,24 @@ function SetEditor({
         >
           {doneCount === 0
             ? `Lưu${pending.length > 0 ? ` ${pending.length} set` : ''}`
-            : `Xong bài · ${doneCount} set`}
+            : `Xong bài, ${doneCount} set`}
         </button>
       )}
 
       {(existing || planned) && (
-        <button
-          className="btn danger full"
-          onClick={() => {
-            setLiftEntry(date, ex.id, [])
-            clearPlan(date, [ex.id])
-            clearDraft(date, ex.id)
-            onDone()
-          }}
-        >
-          Bỏ bài này khỏi buổi tập
-        </button>
+        <div className="ws-links">
+          <button
+            className="danger"
+            onClick={() => {
+              setLiftEntry(date, ex.id, [])
+              clearPlan(date, [ex.id])
+              clearDraft(date, ex.id)
+              onDone()
+            }}
+          >
+            Bỏ bài này khỏi buổi tập
+          </button>
+        </div>
       )}
     </>
   )

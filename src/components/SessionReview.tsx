@@ -23,13 +23,11 @@ export function SessionReview({
   const [confirm, setConfirm] = useState(false)
 
   return (
-    <Popup label="Tổng kết buổi tập" onClose={confirm ? () => setConfirm(false) : onClose}>
+    <Popup label="Tổng kết buổi tập" onClose={confirm ? () => setConfirm(false) : onClose} tone={mode}>
       {confirm ? (
         <>
-          <p style={{ margin: 0, textAlign: 'center', fontWeight: 600 }}>
-            Mở lại buổi này để sửa?
-          </p>
-          <p className="dim" style={{ margin: 0, textAlign: 'center' }}>
+          <p className="pop-title">Mở lại buổi này để sửa?</p>
+          <p className="pop-text">
             {date === dateKey()
               ? 'Sửa xong bấm Hoàn thành buổi tập để chốt lại.'
               : 'Buổi của ngày đã qua tự chốt lại ngay khi đóng trang sửa.'}
@@ -43,10 +41,10 @@ export function SessionReview({
         </>
       ) : (
         <SessionSummary date={date} mode={mode} details>
-          <button className="btn primary full" onClick={onClose}>
+          <button className="btn primary" onClick={onClose}>
             Đóng
           </button>
-          <button className="btn sm" style={{ alignSelf: 'center' }} onClick={() => setConfirm(true)}>
+          <button className="btn" onClick={() => setConfirm(true)}>
             Sửa buổi này
           </button>
         </SessionSummary>

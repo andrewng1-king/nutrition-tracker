@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useOverlay } from '../lib/hooks'
+import type { Tone } from './Scoreboard'
 
 /**
  * Hộp thoại nhỏ giữa màn hình cho những câu hỏi một dòng. Khác `Sheet` ở chỗ
@@ -14,10 +15,13 @@ import { useOverlay } from '../lib/hooks'
 export function Popup({
   label,
   onClose,
+  tone,
   children,
 }: {
   label: string
   onClose: () => void
+  /** màu nút chính; bỏ trống thì theo màn đang mở */
+  tone?: Tone
   children: ReactNode
 }) {
   useOverlay(onClose)
@@ -29,7 +33,7 @@ export function Popup({
         if (e.target === e.currentTarget) onClose()
       }}
     >
-      <div className="popup" role="dialog" aria-modal="true" aria-label={label}>
+      <div className="popup" role="dialog" aria-modal="true" aria-label={label} data-tone={tone}>
         {children}
       </div>
     </div>,

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { dateKey } from '../lib/dates'
 import { clearDrafts, draftStore } from '../lib/draft'
 import { n, shortDate, weekday } from '../lib/format'
 import { useData } from '../lib/hooks'
 import {
-  compareWithPrevious,
   entryVolume,
   isBodyweight,
   sessionPrs,
@@ -15,7 +15,6 @@ import {
   GROUP_COLOR,
   LIFT_GROUP_LABELS,
   groupVolumes,
-  sessionLabel,
   subColor,
   subKeyLabel,
   type GroupVolume,
@@ -25,9 +24,10 @@ import { doneSets, pendingIndexes } from '../lib/setRows'
 import { clearPlan, exerciseMap, getDay, setLiftDone, setLiftEntry } from '../lib/storage'
 import { flushSync, type SaveResult } from '../lib/sync'
 import type { LiftGroup, LiftMode } from '../lib/types'
+import { beatNote, sessionToBeat, workoutName } from '../lib/today'
 import { walkLabel } from '../lib/walk'
 import { Popup } from './Popup'
-import { Stat } from './Stat'
+import { ScoreNumber } from './Scoreboard'
 
 /** 'start' = không có gì phải hỏi, dọn dẹp rồi quay luôn */
 type Step = 'confirm' | 'start' | 'saving' | 'done'
@@ -121,14 +121,14 @@ export function FinishSession({
   const close = step === 'done' ? onDone : step === 'confirm' ? onCancel : () => {}
 
   return (
-    <Popup label="Hoàn thành buổi tập" onClose={close}>
+    <Popup label="Hoàn thành buổi tập" onClose={close} tone={mode}>
       {step === 'confirm' && (
         <>
-          <p style={{ margin: 0, textAlign: 'center', fontWeight: 600 }}>Còn phần chưa xong</p>
-          <p className="dim" style={{ margin: 0, textAlign: 'center' }}>
+          <p className="pop-title">Còn phần chưa xong</p>
+          <p className="pop-text">
             {[
               leftover.pendingSets > 0 && `${leftover.pendingSets} set đã điền nhưng chưa tick.`,
-              unplayed > 0 && `${unplayed} bài trong kế hoạch chưa tập — sẽ bỏ khỏi kế hoạch.`,
+              unplayed > 0 && `${unplayed} bài trong kế hoạch chưa tập, sẽ bỏ khỏi kế hoạch.`,
             ]
               .filter(Boolean)
               .join(' ')}
@@ -159,21 +159,21 @@ export function FinishSession({
         <>
           <div className="finish-mark" role="status" aria-label="Đang lưu buổi tập">
             <svg viewBox="0 0 64 64" aria-hidden="true">
-              <circle cx="32" cy="32" r="28" fill="none" stroke="var(--line)" strokeWidth="5" />
+              <circle cx="32" cy="32" r="28" fill="none" stroke="#2b312a" strokeWidth="5" />
               <circle
                 className="finish-spin"
                 cx="32"
                 cy="32"
                 r="28"
                 fill="none"
-                stroke="var(--lime)"
+                stroke="var(--tone)"
                 strokeWidth="5"
                 strokeLinecap="round"
                 strokeDasharray="44 132"
               />
             </svg>
           </div>
-          <p className="dim" style={{ margin: 0 }}>
+          <p className="pop-text">
             Đang lưu…
           </p>
         </>
@@ -196,8 +196,8 @@ export function FinishSession({
 }
 
 /**
- * Tổng kết một buổi: số bài/set/rep/volume, so với buổi trước, kỷ lục, volume
- * theo nhóm cơ. Dùng chung cho lúc vừa lưu và lúc mở lại buổi đã chốt —
+ * Tổng kết một buổi: bảng điểm với tổng tạ và câu so với buổi trước, rồi số bài / set /
+ * rep, kỷ lục, volume theo nhóm cơ. Dùng chung cho lúc vừa lưu và lúc mở lại buổi đã chốt —
  * `children` là hàng nút ở cuối.
  *
  * Vừa lưu (`heading`): có dấu tick xác nhận. Mở lại buổi cũ (`details`): không
@@ -225,111 +225,88 @@ export function SessionSummary({
   const lifts = (day.lifts ?? []).filter((e) => exById.get(e.exerciseId)?.mode === mode)
   const walk = mode === 'gym' ? day.walk : undefined
   const total = summarize(lifts, exById, bodyKg)
-  const compare = compareWithPrevious(data, mode, date, lifts, exById, bodyKg)
+  const beat = sessionToBeat(data, mode, date, lifts, exById)
   const prs = sessionPrs(data, date, lifts, exById, bodyKg)
   const groups = groupVolumes(lifts, exById, (ex, e) => entryVolume(ex, e, bodyKg))
   const [open, setOpen] = useState<LiftGroup | null>(null)
-  const label = sessionLabel(lifts, exById)
 
   return (
     <>
-      {heading ? (
-        <>
-          <div className="finish-mark">
+      <header className="sum" data-tone={mode} data-unsaved={synced === 'unsaved' || undefined}>
+        {heading && (
+          <p className="sum-head">
             <svg viewBox="0 0 64 64" aria-hidden="true">
               <circle
                 className="finish-circle"
                 cx="32"
                 cy="32"
                 r="28"
-                fill="none"
-                stroke={synced === 'unsaved' ? 'var(--warn)' : 'var(--lime)'}
-                strokeWidth="5"
                 transform="rotate(-90 32 32)"
               />
               <path
                 className="finish-tick"
                 d={synced === 'unsaved' ? 'M32 19v17M32 45v.5' : 'm20 33 8 8 16-17'}
-                fill="none"
-                stroke={synced === 'unsaved' ? 'var(--warn)' : 'var(--lime)'}
-                strokeWidth="5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
               />
             </svg>
-          </div>
-          <p style={{ margin: 0, textAlign: 'center', fontWeight: 600 }}>{heading}</p>
-          <p className="dim" style={{ margin: 0, textAlign: 'center' }}>
-            {label ? `${label} · ` : ''}
-            {weekday(date)} {shortDate(date)}
-            {synced === 'pending' && ' · lưu trên máy, sẽ đồng bộ khi có mạng'}
-            {synced === 'unsaved' && ' · đừng đóng app, hãy thử lưu lại'}
+            {heading}
           </p>
-        </>
-      ) : (
-        <div style={{ textAlign: 'center' }}>
-          <p style={{ margin: 0, fontWeight: 700, fontSize: 17 }}>{label || 'Buổi tập'}</p>
-          <p className="dim" style={{ margin: 0 }}>
-            {weekday(date)} {shortDate(date)}
-          </p>
-        </div>
-      )}
+        )}
+        <h2 className="sum-title">{workoutName(data, mode, lifts, exById)}</h2>
+        <p className="sum-date">
+          {weekday(date)} {shortDate(date)}
+          {synced === 'pending' && ', lưu trên máy, sẽ đồng bộ khi có mạng'}
+          {synced === 'unsaved' && '. Đừng đóng app, hãy thử lưu lại.'}
+        </p>
+        <ScoreNumber value={n(Math.round(total.volume))} unit="kg" />
+        <p className="sb-note">{beatNote(beat, mode, date < dateKey(), 'done')}</p>
+      </header>
 
       <div className="finish-stats">
-        <div className="grid4" style={{ textAlign: 'center' }}>
-          <Stat label="bài" value={n(total.exercises)} />
-          <Stat label="set" value={n(total.sets)} />
-          <Stat label="rep" value={n(total.reps)} />
-          <Stat label="volume" value={volumeShort(total.volume)} unit="kg" />
-        </div>
+        <dl className="figs">
+          <div>
+            <dt>Bài</dt>
+            <dd>{n(total.exercises)}</dd>
+          </div>
+          <div>
+            <dt>Set</dt>
+            <dd>{n(total.sets)}</dd>
+          </div>
+          <div>
+            <dt>Rep</dt>
+            <dd>{n(total.reps)}</dd>
+          </div>
+        </dl>
 
         {details && lifts.length > 0 && (
           <div className="finish-block">
-            <span className="h2">Các bài · {lifts.length}</span>
+            <h3>{lifts.length} bài</h3>
             {lifts.map((e) => {
               const ex = exById.get(e.exerciseId)
               if (!ex) return null
               return (
                 <div key={e.id} className="finish-ex">
                   <div className="between">
-                    <span className="truncate">{ex.name}</span>
-                    <span className="num dim" style={{ whiteSpace: 'nowrap' }}>
-                      {volumeShort(entryVolume(ex, e, bodyKg))} kg
+                    <span className="sb-ex">{ex.name}</span>
+                    <span className="fin-num">
+                      {n(Math.round(entryVolume(ex, e, bodyKg)))}
+                      <small>kg</small>
                     </span>
                   </div>
-                  <span className="dim num">{e.sets.map((set) => shortSet(set)).join('  ·  ')}</span>
+                  <span className="ws-sets num">{e.sets.map((set) => shortSet(set)).join('  ·  ')}</span>
                 </div>
               )
             })}
           </div>
         )}
 
-        <div className="finish-block">
-          <span className="h2">So với buổi trước</span>
-          {compare ? (
-            <span className="muted">
-              <b
-                className="num"
-                style={{ color: compare.pct >= 0 ? 'var(--lime)' : 'var(--text)' }}
-              >
-                {compare.pct >= 0 ? '+' : '−'}
-                {n(Math.abs(compare.pct))}%
-              </b>{' '}
-              volume {compare.groups.map((g) => LIFT_GROUP_LABELS[g]).join(' · ')} so với{' '}
-              {weekday(compare.date)} {shortDate(compare.date)} ({volumeShort(compare.volume)} kg)
-            </span>
-          ) : (
-            <span className="muted">Chưa có buổi nào cùng nhóm cơ để so.</span>
-          )}
-        </div>
-
         {walk && (
           <div className="finish-block">
-            <span className="h2">Đi bộ dốc</span>
-            <div className="between" style={{ fontSize: 13 }}>
-              <span className="muted num">{walkLabel(walk)}</span>
-              <span className="num" style={{ color: 'var(--lime)', whiteSpace: 'nowrap' }}>
-                +{n(walk.burnKcal)} kcal
+            <h3>Đi bộ dốc</h3>
+            <div className="between">
+              <span className="sb-sub">{walkLabel(walk)}</span>
+              <span className="fin-num">
+                {n(walk.burnKcal)}
+                <small>kcal</small>
               </span>
             </div>
           </div>
@@ -337,12 +314,14 @@ export function SessionSummary({
 
         {prs.length > 0 && (
           <div className="finish-block">
-            <span className="h2">Kỷ lục mới · {prs.length}</span>
+            <h3>{prs.length} kỷ lục 1RM mới</h3>
             {prs.map((p) => (
-              <div key={p.ex.id} className="between" style={{ fontSize: 13 }}>
-                <span className="truncate">{p.ex.name}</span>
-                <span className="num" style={{ color: 'var(--lime)', whiteSpace: 'nowrap' }}>
-                  {n(p.best, 1)} kg · +{n(p.best - p.prior, 1)}
+              <div key={p.ex.id} className="between">
+                <span className="sb-ex">{p.ex.name}</span>
+                <span className="fin-num">
+                  <small className="up">+{n(p.best - p.prior, 1)}</small>
+                  {n(p.best, 1)}
+                  <small>kg</small>
                 </span>
               </div>
             ))}
@@ -351,7 +330,7 @@ export function SessionSummary({
 
         {groups.length > 0 && (
           <div className="finish-block">
-            <span className="h2">Volume theo nhóm cơ</span>
+            <h3>Volume theo nhóm cơ</h3>
             {groups.map((g) => (
               <GroupRow
                 key={g.group}
@@ -364,7 +343,7 @@ export function SessionSummary({
           </div>
         )}
 
-        {children}
+        <div className="sum-foot">{children}</div>
       </div>
     </>
   )
@@ -400,7 +379,10 @@ function GroupRow({
             ))}
           </span>
         </span>
-        <span className="num dim">{volumeShort(g.volume)} kg</span>
+        <span className="fin-num">
+          {volumeShort(g.volume)}
+          <small>kg</small>
+        </span>
       </button>
       {open && (
         <div className="group-subs">

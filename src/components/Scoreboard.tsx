@@ -8,8 +8,9 @@ import { IconChevron, IconSettings } from './icons'
 export type Tone = 'gym' | 'run' | 'calisthenic' | 'rest'
 
 /** Bề ngang từng ký tự của Barlow Condensed 700, tính theo cỡ chữ. */
-const charWidth = (c: string) => (/[.,:]/.test(c) ? 0.25 : c === '/' ? 0.36 : 0.47)
-const textWidth = (s: string) => [...s].reduce((sum, c) => sum + charWidth(c), 0)
+const charWidth = (c: string) =>
+  /[.,:]/.test(c) ? 0.25 : c === '1' ? 0.31 : c === '/' ? 0.36 : 0.47
+export const textWidth = (s: string) => [...s].reduce((sum, c) => sum + charWidth(c), 0)
 /** Đơn vị nhỏ hơn con số chừng này lần. */
 const UNIT = 0.3
 

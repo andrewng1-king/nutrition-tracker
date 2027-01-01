@@ -224,7 +224,23 @@ input[type='number']::-webkit-inner-spin-button {
   height: 24px;
 }
 
-/* Tab đang chọn mang cùng màu với ngày, xem Today.tsx */
+/* Tab đang chọn mang cùng màu với ngày, xem Today.tsx. --tone là màu đó cho mọi thứ mở
+   chồng lên màn; trang buổi tập tự mang màu của loại tập đang nhập. */
+:root,
+.page[data-tone='gym'],
+.popup[data-tone='gym'] {
+  --tone: var(--tone-gym);
+}
+:root[data-tone='run'],
+.popup[data-tone='run'] {
+  --tone: var(--tone-run);
+}
+:root[data-tone='calisthenic'],
+.page[data-tone='calisthenic'],
+.popup[data-tone='calisthenic'] {
+  --tone: var(--tone-calisthenic);
+}
+
 :root[data-tone='run'] {
   --tab: var(--tone-run);
 }
@@ -513,6 +529,15 @@ input[type='number']::-webkit-inner-spin-button {
   color: var(--tone);
 }
 
+/* ~280px: bốn cột không đủ chỗ, bảng từng đẩy cả trang rộng hơn màn */
+@media (max-width: 300px) {
+  .sb-table .sb-last,
+  .sb-table .sb-now {
+    padding-left: 7px;
+    font-size: 19px;
+  }
+}
+
 .sb-table [data-dim] {
   color: #c3cabf;
 }
@@ -636,6 +661,11 @@ input[type='number']::-webkit-inner-spin-button {
 
 .sb-btn:active {
   filter: brightness(0.9);
+}
+
+.sb-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .rest-totals {
@@ -1012,19 +1042,6 @@ input[type='number']::-webkit-inner-spin-button {
   border-color: color-mix(in srgb, var(--warn) 45%, var(--line));
 }
 
-/* Nút trắng chữ đen: hành động chính nhưng lùi sau nút lime — Hoàn thành buổi tập
-   khi còn chờ đi bộ dốc. */
-.btn.light {
-  background: var(--text);
-  border-color: transparent;
-  color: var(--on-lime);
-  font-weight: 700;
-}
-
-.btn.light:active {
-  background: var(--muted);
-}
-
 .btn.full {
   width: 100%;
 }
@@ -1046,6 +1063,57 @@ input[type='number']::-webkit-inner-spin-button {
   border-color: var(--line);
   color: var(--dim);
   opacity: 1;
+}
+
+/* Trang buổi tập, popup và sheet dùng chung nút của bảng điểm: phẳng, góc 12px, nút chính
+   theo màu loại tập. */
+.page[data-tone] .btn,
+.popup .btn,
+.sheet .btn {
+  min-height: 52px;
+  border: none;
+  border-radius: 12px;
+  background: #262b25;
+  font-weight: 600;
+}
+
+.page[data-tone] .btn.primary,
+.popup .btn.primary,
+.sheet .btn.primary {
+  background: var(--tone);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.page[data-tone] .btn.primary:disabled,
+.popup .btn.primary:disabled,
+.sheet .btn.primary:disabled {
+  background: #262b25;
+}
+
+.page[data-tone] .btn.sm,
+.popup .btn.sm,
+.sheet .btn.sm {
+  min-height: 44px;
+}
+
+.page[data-tone] .chip,
+.sheet .chip {
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  box-shadow: inset 0 0 0 1.5px #3a4138;
+  color: #c3cabf;
+}
+
+.page[data-tone] .chip[aria-pressed='true'],
+.sheet .chip[aria-pressed='true'] {
+  background: #2b312a;
+  box-shadow: inset 0 0 0 1.5px var(--tone);
+  color: #ffffff;
 }
 
 /* Chip viền lime kiểu HUD chọn nhóm cơ ở ảnh tham chiếu 4 */
@@ -1528,17 +1596,15 @@ input[type='number']::-webkit-inner-spin-button {
   white-space: nowrap;
 }
 
-/* ---------- lifts ---------- */
+/* ---------- buổi tập: bảng nhập set ---------- */
 
-/* Bảng nhập set: set đang tập là thẻ lớn, các set khác gọn một dòng. Thẻ xếp ô kg
-   và ô rep thành hai dòng riêng — xếp chung một hàng thì màn hẹp (máy bật chữ to /
-   phóng màn hình, còn ~280px) bóp ô số nhỏ bằng nút ± và cắt mất chữ số.
-   Mọi nút trong bảng tự đặt kích thước và `padding: 0`: padding mặc định của
-   trình duyệt ép icon và chữ số trong nút hẹp lệch khỏi tâm. */
+/* Set đang tập là một mảng màu tràn hai mép, các set khác là dòng phẳng. kg và rep nằm
+   hai dòng riêng: xếp chung một hàng thì màn hẹp (máy bật chữ to, còn ~280px) bóp con số
+   nhỏ bằng nút ± và cắt mất chữ số. */
 .set-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  margin: calc(-1 * var(--page-top)) calc(-1 * var(--pad)) 0;
 }
 
 .set-block {
@@ -1546,18 +1612,18 @@ input[type='number']::-webkit-inner-spin-button {
   flex-direction: column;
 }
 
-/* Số thứ tự: chạm = mở / gập thẻ, giữ rồi kéo = đổi thứ tự. `touch-action: none`
-   để lúc kéo trang không cuộn theo ngón tay. */
+/* Số thứ tự: chạm = mở / gập, giữ rồi kéo = đổi thứ tự. `touch-action: none` để lúc kéo
+   trang không cuộn theo ngón tay. */
 .set-num {
   flex: none;
-  width: 34px;
-  height: 38px;
+  width: 44px;
+  height: 44px;
+  margin-left: -12px;
   padding: 0;
-  border-radius: 10px;
-  border: 1px dashed var(--line);
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--dim);
+  font-family: var(--num);
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--quiet);
   text-align: center;
   touch-action: none;
   user-select: none;
@@ -1565,59 +1631,64 @@ input[type='number']::-webkit-inner-spin-button {
   -webkit-touch-callout: none;
 }
 
-/* Set không mở: một dòng thấp — thẻ set đang tập nổi hẳn lên giữa các dòng này */
 .set-line {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 48px;
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  min-height: 60px;
+  padding: 7px var(--pad);
+  border-bottom: 1px solid var(--hair);
 }
 
 .set-sum {
   flex: 1;
   min-width: 0;
-  min-height: 38px;
-  padding: 2px 0;
+  min-height: 44px;
+  padding: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 1px;
   text-align: left;
 }
 
+/* Số chưa tick mới là mục tiêu nên lùi lại; tick rồi thì trắng hẳn lên. */
 .set-main {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  font-size: 16px;
-  font-weight: 600;
+  gap: 7px;
+  font-family: var(--num);
+  font-size: 27px;
+  font-weight: 500;
+  line-height: 1.15;
+  color: var(--quiet);
   white-space: nowrap;
   overflow: hidden;
 }
 
+.set-block[data-done] .set-main {
+  font-weight: 700;
+  color: #ffffff;
+}
+
 .set-val small {
-  margin-left: 3px;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--dim);
+  margin-left: 4px;
+  font-family: 'Be Vietnam Pro', sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--quiet);
 }
 
 .set-x {
-  color: var(--dim);
-  font-weight: 400;
+  font-size: 20px;
+  color: var(--quiet);
 }
 
-/* Nấc drop trong dòng gọn: chữ nhỏ, mũi tên vàng — phụ của set bên trên */
 .set-drops {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 12px;
-  color: var(--muted);
+  font-size: 13px;
+  color: var(--quiet);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1625,100 +1696,133 @@ input[type='number']::-webkit-inner-spin-button {
 
 .set-drops .ico {
   flex: none;
-  width: 13px;
-  height: 13px;
-  color: var(--amber);
+  width: 14px;
+  height: 14px;
 }
 
 .set-check {
   flex: none;
+  display: grid;
+  place-items: center;
   width: 44px;
-  height: 38px;
+  height: 44px;
   padding: 0;
-  border-radius: 10px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  color: var(--dim);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1.5px #3a4138;
+  color: var(--quiet);
   touch-action: manipulation;
 }
 
 .set-check .ico {
-  flex: none;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
 }
 
 .set-check[aria-pressed='true'] {
-  background: var(--lime-2);
-  border-color: transparent;
-  color: var(--on-lime);
+  background: var(--tone);
+  box-shadow: none;
+  color: var(--tone-ink);
 }
 
-/* Set đã tick: số chuyển lime, dòng lùi về nền — liếc là biết còn mấy set */
-.set-block[data-done] .set-line {
-  background: transparent;
-}
-
-.set-block[data-done] .set-main {
-  color: var(--lime);
-}
-
-/* Thẻ set đang tập: viền lime, ô số cao và chữ số to */
+/* Mảng màu của set đang tập. --on là màu chữ, --soft là nền nút trên mảng đó. */
 .set-card {
+  --on: var(--tone-ink);
+  --soft: rgba(13, 20, 6, 0.13);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  border-radius: 16px;
-  background: var(--surface);
-  border: 1.5px solid var(--lime);
+  gap: 10px;
+  padding: 10px var(--pad) var(--pad);
+  background: var(--tone);
+  color: var(--on);
 }
 
-/* mở lại set đã tick để sửa: viền dịu đi, không lẫn với set đang tập */
+/* mở lại set đã tick để sửa: nền tối, không lẫn với set đang tập */
 .set-block[data-done] .set-card {
-  border-color: color-mix(in srgb, var(--lime) 35%, var(--line));
+  --on: #ffffff;
+  --soft: #2f352d;
+  background: #1a1e19;
 }
 
-.set-block[data-done] .set-card .stepper input {
-  color: var(--lime);
+.set-card button:focus-visible,
+.set-card input:focus-visible {
+  outline-color: var(--on);
 }
 
 .set-card-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
-.set-card-head .set-num {
-  border-style: solid;
-  border-color: var(--lime);
-  color: var(--lime);
+.set-card .set-num {
+  font-size: 30px;
+  font-weight: 700;
+  color: inherit;
 }
 
 .set-card-title {
   flex: 1;
   min-width: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  font-weight: 700;
-  white-space: nowrap;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
 }
 
 .set-card-title span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 12px;
+  display: block;
+  font-size: 14px;
   font-weight: 500;
-  color: var(--dim);
 }
 
-/* Nấc drop trong thẻ: thấp, viền đứt vàng, không có ± — kg đã tự gợi ý giảm ~20%.
-   Ô vẫn 16px chữ: nhỏ hơn thì iOS phóng to trang khi chạm vào. */
+.set-drop {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--soft);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.set-drop .ico {
+  width: 16px;
+  height: 16px;
+}
+
+.set-done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 60px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: var(--tone-ink);
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.set-done .ico {
+  width: 22px;
+  height: 22px;
+  color: var(--tone);
+}
+
+.set-block[data-done] .set-done {
+  background: var(--soft);
+}
+
+.set-done:active,
+.set-drop:active,
+.set-card .stepper-btn:active {
+  filter: brightness(0.85);
+}
+
+/* Nấc drop: không có ±, kg đã tự gợi ý giảm ~20%. */
 .drop-line {
   display: flex;
   align-items: center;
@@ -1727,21 +1831,20 @@ input[type='number']::-webkit-inner-spin-button {
 
 .drop-arrow {
   flex: none;
-  width: 18px;
-  height: 18px;
-  color: var(--amber);
+  width: 20px;
+  height: 20px;
 }
 
 .drop-field {
   flex: 1;
   min-width: 0;
-  height: 40px;
+  height: 48px;
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 0 10px;
-  border-radius: 10px;
-  border: 1px dashed color-mix(in srgb, var(--amber) 35%, var(--line));
+  gap: 5px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--soft);
 }
 
 .drop-field input {
@@ -1753,47 +1856,38 @@ input[type='number']::-webkit-inner-spin-button {
   border-radius: 0;
   background: none;
   text-align: right;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-family: var(--num);
+  font-size: 27px;
+  font-weight: 700;
 }
 
 .drop-field span {
   flex: none;
-  font-size: 11px;
-  color: var(--dim);
+  font-size: 13px;
 }
 
 .drop-x {
   flex: none;
-  color: var(--dim);
 }
 
 .drop-del {
   flex: none;
-  width: 36px;
-  height: 40px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
   padding: 0;
-  border-radius: 10px;
-  color: var(--warn);
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .drop-del .ico {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
 }
 
-.btn .drop-ico {
-  width: 15px;
-  height: 15px;
-  color: var(--amber);
-}
-
-/* Kéo thả: dòng đang kéo chỉ còn số thứ tự và hai ô kg / rep, to hơn một chút,
-   nổi lên theo ngón tay; các dòng khác trượt nhường chỗ. Phóng to ở dòng bên
-   trong — khối ngoài đang mang translateY của cử chỉ kéo. */
+/* Kéo thả: dòng đang kéo chỉ còn số thứ tự và hai số kg / rep, nổi lên theo ngón tay;
+   các dòng khác trượt nhường chỗ. Phóng to ở dòng bên trong vì khối ngoài đang mang
+   translateY của cử chỉ kéo. */
 .set-list[data-dragging] .set-block {
   transition: transform 0.16s ease;
 }
@@ -1805,32 +1899,23 @@ input[type='number']::-webkit-inner-spin-button {
 }
 
 .set-block[data-lifted] .set-line {
-  transform: scale(1.04);
-  background: var(--surface-2);
-  border-color: var(--lime);
-  box-shadow: var(--shadow);
-}
-
-.set-block[data-lifted] .set-num {
-  border-style: solid;
-  border-color: var(--lime);
-  color: var(--lime);
-}
-
-.set-block[data-lifted] .set-x,
-.set-block[data-lifted] .set-drops,
-.set-block[data-lifted] .set-check {
-  display: none;
+  background: #2b312a;
+  border-color: transparent;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
 }
 
 .set-block[data-lifted] .set-main {
-  gap: 8px;
+  font-size: 30px;
+  color: #ffffff;
 }
 
-.set-block[data-lifted] .set-val {
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: var(--surface-3);
+.set-block[data-lifted] .set-num {
+  color: var(--tone);
+}
+
+.set-block[data-lifted] .set-drops,
+.set-block[data-lifted] .set-check {
+  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1839,16 +1924,14 @@ input[type='number']::-webkit-inner-spin-button {
   }
 }
 
-/* Lướt trái để xoá: dòng trượt trên ô thùng rác đỏ nằm sẵn bên dưới. Chỉ cắt
-   tràn và tô nền lúc đang lướt / đang mở — lúc thường mà cắt thì viền focus lime
-   của ô số ở mép bị xén. */
+/* Lướt trái để xoá: dòng trượt trên ô thùng rác đỏ nằm sẵn bên dưới. Chỉ cắt tràn và tô
+   nền lúc đang lướt / đang mở, lúc thường mà cắt thì viền focus ở mép bị xén. */
 .set-swipe {
   position: relative;
 }
 
 .set-swipe[data-active] {
   overflow: hidden;
-  border-radius: 12px;
 }
 
 .set-slide {
@@ -1873,19 +1956,17 @@ input[type='number']::-webkit-inner-spin-button {
   top: 0;
   right: 0;
   bottom: 0;
+  display: grid;
+  place-items: center;
   width: 72px;
   padding: 0;
-  border-radius: 12px;
   background: var(--warn);
   color: #2a0507;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .set-trash .ico {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1894,63 +1975,68 @@ input[type='number']::-webkit-inner-spin-button {
   }
 }
 
-/* Ô số kẹp giữa − / +. Đơn vị in nhỏ dưới con số, nằm trong ô — không ăn bề
-   ngang của con số. */
+/* Con số to kẹp giữa − / +. Ô nhập rộng đúng bằng chữ số (--em) để đơn vị đứng sát cạnh
+   như trên bảng điểm; quá hẹp thì đơn vị xuống dòng chứ không đè lên số. */
 .stepper {
   display: flex;
-  align-items: stretch;
-  gap: 4px;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
 
 .stepper-field {
-  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: 5px;
+  cursor: text;
 }
 
 .stepper input {
-  flex: 1;
-  min-width: 0;
-  height: 42px;
+  flex: none;
+  width: calc(var(--em) * 1em + 0.06em);
+  min-width: 0.55em;
+  max-width: 100%;
+  height: 64px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
   text-align: center;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  padding: 0 2px;
-  border-radius: 10px;
+  font-family: var(--num);
+  font-size: min(72px, 18.5vw);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 64px;
 }
 
-.stepper-field.has-unit input {
-  padding-bottom: 12px;
+.stepper input:focus-visible {
+  outline-offset: -2px;
+}
+
+.stepper input::placeholder {
+  color: inherit;
+  opacity: 0.5;
 }
 
 .stepper-unit {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 6px;
-  text-align: center;
-  font-size: 10px;
+  font-size: 17px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--dim);
   pointer-events: none;
 }
 
 .stepper-btn {
-  width: 32px;
   flex: none;
-  height: 42px;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
   padding: 0;
-  border-radius: 10px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  border-radius: 12px;
+  background: var(--soft, #262b25);
   touch-action: manipulation;
   user-select: none;
   -webkit-user-select: none;
@@ -1958,48 +2044,23 @@ input[type='number']::-webkit-inner-spin-button {
 }
 
 .stepper-btn .ico {
-  flex: none;
-  width: 15px;
-  height: 15px;
+  width: 26px;
+  height: 26px;
 }
 
 .stepper-btn:active {
-  background: var(--surface-3);
-  color: var(--text);
+  filter: brightness(1.3);
 }
 
-/* Cỡ lớn cho thẻ set đang tập: ô số rộng gấp đôi nút ±, nút vuông 56px cho ngón cái */
-.stepper.lg input {
-  height: 56px;
-  font-size: 24px;
-  font-weight: 700;
-  border-radius: 12px;
-}
-
-.stepper.lg .stepper-btn {
-  width: 56px;
-  height: 56px;
-  border-radius: 12px;
-}
-
-.stepper.lg .stepper-btn .ico {
-  width: 20px;
-  height: 20px;
-}
-
-/* Đồng hồ nghỉ dính đáy trang buổi tập. Thanh tiến độ mảnh ở mép trên. */
+/* Đồng hồ nghỉ: dải sát đáy, số đọc được khi để máy dưới đất. */
 .rest-bar {
   position: relative;
-  overflow: hidden;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  min-height: 54px;
-  padding: 8px 8px 8px 14px;
-  border-radius: 14px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
+  min-height: 72px;
+  padding: 12px var(--pad) 8px;
   text-align: left;
 }
 
@@ -2008,30 +2069,29 @@ input[type='number']::-webkit-inner-spin-button {
   left: 0;
   right: 0;
   top: 0;
-  height: 3px;
-  background: var(--line);
+  height: 4px;
+  background: var(--hair);
 }
 
 .rest-track span {
   display: block;
   height: 100%;
-  background: var(--lime);
+  background: var(--tone);
   transform-origin: left;
   transition: transform 0.25s linear;
 }
 
 .rest-label {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
+  font-size: 15px;
+  color: var(--quiet);
 }
 
 .rest-time {
-  min-width: 3.1em;
-  font-size: 24px;
+  min-width: 1.75em;
+  font-family: var(--num);
+  font-size: 48px;
   font-weight: 700;
+  line-height: 1;
 }
 
 .rest-actions {
@@ -2041,45 +2101,41 @@ input[type='number']::-webkit-inner-spin-button {
 }
 
 .rest-btn {
-  height: 38px;
-  min-width: 44px;
+  height: 48px;
+  min-width: 48px;
   padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface-3);
-  font-size: 13px;
+  border-radius: 12px;
+  background: #262b25;
+  font-size: 15px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   touch-action: manipulation;
 }
 
-.rest-btn.skip {
-  color: var(--muted);
-}
-
-/* Hết giờ: cả thanh chuyển lime và nháy vài lần — nhìn từ xa cũng thấy */
+/* Hết giờ: cả dải lên màu và nháy vài lần, nhìn từ xa cũng thấy */
 .rest-bar.done {
   justify-content: space-between;
-  background: var(--lime-2);
-  border-color: transparent;
-  color: var(--on-lime);
+  background: var(--tone);
+  color: var(--tone-ink);
   animation: rest-flash 0.9s ease-in-out 3;
 }
 
 .rest-bar.done .rest-label {
-  font-size: 15px;
-  color: var(--on-lime);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: inherit;
 }
 
 .rest-done-cta {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 @keyframes rest-flash {
   50% {
-    background: var(--lime);
+    background: #ffffff;
   }
 }
 
@@ -2093,41 +2149,246 @@ input[type='number']::-webkit-inner-spin-button {
 }
 
 @media (max-width: 340px) {
-  .rest-bar .rest-label {
+  .rest-bar:not(.done) .rest-label {
     display: none;
   }
-  .rest-bar.done .rest-label {
-    display: inline;
+  .rest-time {
+    font-size: 40px;
+  }
+  .stepper-btn {
+    width: 52px;
+  }
+}
+
+/* Máy bật chữ to / phóng màn hình, còn ~280px */
+@media (max-width: 300px) {
+  .rest-bar {
+    gap: 6px;
+  }
+  .rest-time {
+    font-size: 34px;
+  }
+  .rest-actions {
+    gap: 4px;
   }
   .rest-btn {
-    min-width: 40px;
-    padding: 0 8px;
+    min-width: 44px;
+    padding: 0 6px;
+    font-size: 13px;
   }
 }
 
-/* Đi bộ dốc: một dòng trong buổi tập, icon lime */
-.walk-ico {
+/* ---------- buổi tập: trang tổng, chọn bài, mẫu, đi bộ dốc ---------- */
+
+/* Hàng số liệu: nhãn nhỏ ở trên, số to ở dưới */
+.figs {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 0;
+}
+
+.figs dt {
+  font-size: 13px;
+  color: var(--quiet);
+}
+
+.figs dd {
+  margin: 0;
+  font-family: var(--num);
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.figs small,
+.ws-count small,
+.pick-last small,
+.fin-num small {
+  margin-left: 4px;
+  font-family: 'Be Vietnam Pro', sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--quiet);
+}
+
+.ws-row,
+.ws-rows .list-item {
+  min-height: 64px;
+  border-top: 1px solid var(--hair);
+}
+
+.ws-rows .list-item:first-child {
+  border-top: none;
+}
+
+.ws-row .sb-ex {
+  font-size: 17px;
+}
+
+.ws-sets {
+  display: block;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--quiet);
+}
+
+.ws-count {
   flex: none;
-  width: 17px;
-  height: 17px;
-  color: var(--lime);
-}
-
-.lift-name {
+  font-family: var(--num);
+  font-size: 30px;
   font-weight: 500;
+  line-height: 1;
+  color: var(--quiet);
+  white-space: nowrap;
 }
 
-.list-item.planned .lift-name {
-  color: var(--muted);
+.ws-row[data-done] .ws-count {
+  font-weight: 700;
+  color: var(--tone);
+}
+
+.ws-add {
+  display: flex;
+  gap: 10px;
+}
+
+.ws-add .sb-btn {
+  flex: 1;
+  padding: 0 10px;
+}
+
+/* Việc hiếm khi làm và việc xoá: chữ không nền, không tranh với nút tập */
+.ws-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.ws-links button {
+  min-height: 46px;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--quiet);
+  text-align: left;
+}
+
+.ws-links .danger {
+  color: var(--warn);
+}
+
+.ws-foot {
+  display: flex;
+  gap: 10px;
+  padding: 8px var(--pad) 12px;
+}
+
+.ws-foot .sb-btn {
+  min-height: 60px;
+}
+
+/* Bài tiếp theo: dòng nhỏ nói việc gì, tên bài dài thì cắt ở cuối */
+.ws-next {
+  min-width: 0;
+  text-align: left;
+}
+
+.ws-next span {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.ws-next b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  line-height: 1.35;
+}
+
+.ws-start h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.ws-start > p {
+  margin: 4px 0 6px;
+  font-size: 14px;
+  color: var(--quiet);
+}
+
+.ws-start + .ws-start {
+  margin-top: 16px;
+}
+
+.ws-hint {
+  margin: 0;
+  font-size: 15px;
+  color: var(--quiet);
+  text-wrap: pretty;
+}
+
+.ws-hint.warn {
+  color: var(--amber);
+}
+
+.ws-hint.pr {
+  font-weight: 600;
+  color: var(--tone);
+}
+
+.ws-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hair);
+}
+
+.ws-ask p {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.pick-last {
+  flex: none;
+  font-family: var(--num);
+  font-size: 23px;
+  font-weight: 500;
+  line-height: 1.1;
+  text-align: right;
+  color: #ffffff;
+}
+
+.pick-last small {
+  display: block;
+}
+
+.walk-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 8px;
+}
+
+.walk-fields span:first-child:not(.stepper-unit) {
+  font-size: 15px;
+  color: var(--quiet);
 }
 
 .list-item.compact {
   min-height: 0;
-  padding: 8px 0;
-}
-
-.start-card {
-  border-color: color-mix(in srgb, var(--lime) 28%, var(--line));
+  padding: 10px 0;
 }
 
 /* Hàng bài tập: vùng tên mở form sửa, con số % bên phải mở biểu đồ tiến bộ */
@@ -2175,10 +2436,18 @@ input[type='number']::-webkit-inner-spin-button {
 }
 
 .sb-btn.small {
+  position: relative;
   min-height: 40px;
   padding: 0 14px;
   border-radius: 8px;
   font-size: 14px;
+}
+
+/* Nút chỉ cao 40px cho gọn, vùng chạm vẫn đủ 44px. */
+.sb-btn.small::after {
+  content: '';
+  position: absolute;
+  inset: -3px 0;
 }
 
 /* % thay đổi: xanh khi tăng, vàng khi giảm, trắng khi đứng yên */
@@ -2527,15 +2796,14 @@ input[type='number']::-webkit-inner-spin-button {
    theo trang phía sau (overscroll-behavior). */
 .popup {
   width: 100%;
-  max-width: 340px;
+  max-width: 360px;
   max-height: calc(100dvh - 2 * var(--pad));
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  padding: 20px 18px 18px;
+  background: #141813;
+  border-radius: 16px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2564,6 +2832,24 @@ input[type='number']::-webkit-inner-spin-button {
 
 .popup-ico.danger {
   color: var(--warn);
+}
+
+.pop-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.pop-text {
+  margin: 0 0 6px;
+  font-size: 15px;
+  color: var(--quiet);
+  text-align: center;
+  text-wrap: pretty;
 }
 
 @keyframes popup-in {
@@ -2739,6 +3025,82 @@ input[type='number']::-webkit-inner-spin-button {
   border-top: 1px solid var(--line);
 }
 
+/* Trang buổi tập: lề 20px như bảng điểm, tiêu đề to, không kẻ vạch ngăn. */
+.page[data-tone] {
+  --pad: 20px;
+  --gut: 20px;
+  --page-top: 8px;
+}
+
+.page[data-tone] .page-head {
+  padding: 6px var(--pad) 6px 8px;
+  border-bottom: none;
+}
+
+.page[data-tone] .page-head strong {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  /* tên bài dài xuống hai dòng chứ không cắt giữa chữ */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+
+.page[data-tone] .page-body {
+  padding-top: var(--page-top);
+  gap: 14px;
+}
+
+.page[data-tone] .page-body > .sb-btn {
+  flex: none;
+}
+
+.page[data-tone] .page-body > .sb {
+  margin: calc(-1 * var(--page-top)) calc(-1 * var(--pad)) 0;
+}
+
+.page[data-tone] .page-foot {
+  gap: 0;
+  padding: 0 0 var(--safe-b);
+  border-top: none;
+}
+
+/* Có bảng điểm: thanh tiêu đề (và dải tai thỏ phía trên) cùng một mảng màu với bảng. */
+.page[data-board] {
+  background: linear-gradient(var(--tone) 50%, var(--bg) 50%);
+}
+
+.page[data-board] .page-head,
+.page[data-board] .page-back {
+  color: var(--tone-ink);
+}
+
+.page[data-board] .page-head strong {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.page[data-board] .page-back:active {
+  background: rgba(13, 20, 6, 0.13);
+}
+
+.page[data-board] .page-body,
+.page[data-board] .page-foot {
+  background: var(--bg);
+}
+
+.page[data-board] .page-body > .sb {
+  padding-top: 2px;
+}
+
+.page[data-board] .page-body .sb-note {
+  margin-bottom: 0;
+}
+
 @keyframes page-in {
   from {
     transform: translateX(24px);
@@ -2799,57 +3161,146 @@ input[type='number']::-webkit-inner-spin-button {
   animation: finish-draw 0.3s 0.28s ease-out forwards;
 }
 
-/* Popup xem lại buổi: từng bài một dòng tên + volume, dưới là các set */
-.finish-ex {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  font-size: 13px;
+/* Tổng kết buổi: bảng điểm tràn mép popup, số liệu phẳng ở dưới */
+.sum {
+  align-self: stretch;
+  margin: -20px -20px 0;
+  padding: 18px 20px;
+  background: var(--tone);
+  color: var(--tone-ink);
 }
 
-.finish-ex > .dim {
-  font-size: 12px;
+.sum[data-unsaved] {
+  background: var(--warn);
+}
+
+.sum p {
+  margin: 0;
+}
+
+.sum .sum-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.sum-head svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+
+.sum-head svg * {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sum-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.sum-date {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+/* Nút luôn ở đáy popup, tổng kết dài tới đâu cũng bấm được ngay */
+.sum-foot {
+  position: sticky;
+  bottom: -20px;
+  display: flex;
+  gap: 10px;
+  margin: 0 -20px -20px;
+  padding: 10px 20px 20px;
+  background: #141813;
+}
+
+.sum-foot .btn {
+  flex: 1;
+  padding: 0 8px;
+}
+
+/* 360px là bề ngang tối đa của popup */
+.sum .sb-score {
+  margin: 14px 0 0 -3px;
+  font-size: min(112px, calc((min(100vw - 2 * var(--pad), 360px) - 40px) / var(--em)));
+}
+
+.sum .sb-note {
+  margin-top: 10px;
 }
 
 .finish-stats {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   animation: fade 0.3s 0.45s ease both;
 }
 
-.finish-stats .grid4 > div > .num {
-  font-size: 19px;
-  font-weight: 700;
+.finish-stats .figs {
+  margin-top: 4px;
 }
 
 .finish-block {
-  border-top: 1px solid var(--line);
-  padding-top: 10px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+
+.finish-block h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.fin-num {
+  flex: none;
+  font-family: var(--num);
+  font-size: 23px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.fin-num .up {
+  margin: 0 8px 0 0;
 }
 
 .group-row {
   display: grid;
   grid-template-columns: 74px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
+  min-height: 44px;
+  margin: -4px 0;
   padding: 0;
   text-align: left;
-  font-size: 13px;
-  min-height: 30px;
+  font-size: 15px;
 }
 
 .group-bar {
-  height: 8px;
-  border-radius: 999px;
-  background: var(--surface-3);
-  overflow: hidden;
   display: flex;
+  height: 10px;
+}
+
+.group-bar > span {
+  gap: 2px;
 }
 
 .group-bar i {
@@ -2857,13 +3308,17 @@ input[type='number']::-webkit-inner-spin-button {
   height: 100%;
 }
 
+.group-bar i:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
 .group-subs {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
-  padding: 0 0 4px 82px;
-  font-size: 12px;
-  color: var(--muted);
+  gap: 4px 12px;
+  padding: 0 0 4px;
+  font-size: 13px;
+  color: var(--quiet);
 }
 
 @keyframes finish-spin {

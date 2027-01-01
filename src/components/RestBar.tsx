@@ -63,7 +63,7 @@ export function RestBar() {
     return (
       <button className="rest-bar done" onClick={clearRest} role="status">
         <span className="rest-label">Hết giờ nghỉ</span>
-        <span className="rest-done-cta">Vào set tiếp · đóng</span>
+        <span className="rest-done-cta">Vào set tiếp</span>
       </button>
     )
   }
