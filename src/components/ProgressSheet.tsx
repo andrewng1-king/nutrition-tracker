@@ -145,7 +145,7 @@ export function ProgressSheet({ ex, onClose }: { ex: Exercise; onClose: () => vo
 
   return (
     <Sheet title={ex.name} onClose={onClose}>
-      <div className="seg ghost">
+      <div className="pick wide" role="group" aria-label="Xem theo">
         {metrics.map((m) => (
           <button key={m.key} aria-pressed={m.key === metric.key} onClick={() => setMetricKey(m.key)}>
             {m.chip}
@@ -202,7 +202,7 @@ export function ProgressSheet({ ex, onClose }: { ex: Exercise; onClose: () => vo
         </>
       )}
 
-      <div className="seg">
+      <div className="pick wide" role="group" aria-label="Khoảng thời gian">
         {RANGES.map(([key, label]) => (
           <button key={key} aria-pressed={range === key} onClick={() => setRange(key)}>
             {label}
@@ -211,18 +211,17 @@ export function ProgressSheet({ ex, onClose }: { ex: Exercise; onClose: () => vo
       </div>
 
       {selected && (
-        <div className="card ink col">
+        <div className="pg-picked">
           <div className="between">
-            <span className="h2">
+            <span className="sb-ex">
               {weekday(selected.p.date)} {shortDate(selected.p.date)}
             </span>
             {selected.pr && <span className="badge good">kỷ lục mới</span>}
           </div>
-          <span className="num progress-value">{metric.format(metric.value(selected.p))}</span>
-          <span className="dim num">
+          <span className="sb-sub">
             {selected.p.entry.sets.map((s) => shortSet(s)).join('  ·  ')}
           </span>
-          <div className="grid3" style={{ textAlign: 'center' }}>
+          <div className="grid3">
             <MiniStat label="set" value={n(selected.p.entry.sets.length)} />
             <MiniStat label="volume" value={`${volumeShort(selected.p.volume)}`} />
             <MiniStat
@@ -398,10 +397,8 @@ function Chart({
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <div className="num" style={{ fontSize: 16, fontWeight: 700 }}>
-        {value}
-      </div>
-      <div className="dim">{label}</div>
+      <b>{value}</b>
+      <span className="sb-sub">{label}</span>
     </div>
   )
 }

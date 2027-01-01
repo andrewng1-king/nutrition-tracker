@@ -76,7 +76,8 @@ export function ExerciseList({
   return (
     <>
       <input
-        placeholder="Tìm bài — gõ tiếng Anh hoặc tiếng Việt, không dấu cũng được"
+        placeholder="Tìm bài, không dấu cũng được"
+        aria-label="Tìm bài"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
@@ -84,28 +85,33 @@ export function ExerciseList({
       <GroupFilter exercises={inMode} value={filter} onChange={setFilter} />
 
       <div className="between">
-        <span className="muted">
-          {picked ? 'Chọn những bài không tập nữa' : `${inMode.length} bài`}
-        </span>
-        <button className="btn sm" onClick={() => setPicked(picked ? null : new Set())}>
+        {picked ? (
+          <span className="ex-caption">Chọn những bài không tập nữa</span>
+        ) : (
+          <div className="pick" role="group" aria-label="So với lần trước theo">
+            <button aria-pressed={metric === 'e1rm'} onClick={() => setMetric('e1rm')}>
+              1RM
+            </button>
+            <button aria-pressed={metric === 'volume'} onClick={() => setMetric('volume')}>
+              Volume
+            </button>
+          </div>
+        )}
+        <button
+          className="sb-btn small"
+          onClick={() => setPicked(picked ? null : new Set())}
+        >
           {picked ? 'Huỷ' : 'Xoá bớt'}
         </button>
       </div>
 
-      <div className="between" hidden={picked !== null}>
-        <span className="dim">So với lần tập trước</span>
-        <div className="seg sm" style={{ width: 170 }}>
-          <button aria-pressed={metric === 'e1rm'} onClick={() => setMetric('e1rm')}>
-            1RM
-          </button>
-          <button aria-pressed={metric === 'volume'} onClick={() => setMetric('volume')}>
-            Volume
-          </button>
-        </div>
+      <div className="between ex-caption">
+        <span>{list.length} bài</span>
+        {!picked && <span>so với lần trước</span>}
       </div>
 
       {list.length === 0 ? (
-        <p className="empty">Không có bài nào khớp.</p>
+        <p className="today-hint">Không có bài nào khớp.</p>
       ) : (
         <div className="list">
           {list.map((ex) => {
@@ -125,15 +131,12 @@ export function ExerciseList({
                     </span>
                   )}
                   <span className="grow">
-                    <span className="truncate lift-name" style={{ display: 'block' }}>
-                      {ex.name}
-                    </span>
-                    <span className="dim num truncate" style={{ display: 'block' }}>
-                      <span className="ex-group">{LIFT_GROUP_LABELS[ex.group]}</span> ·{' '}
-                      {GEAR_LABELS[ex.gear]}
+                    <span className="sb-ex">{ex.name}</span>
+                    <span className="sb-sub">
+                      {LIFT_GROUP_LABELS[ex.group]},{' '}
                       {top
-                        ? ` · lần cuối ${setLabel(asLogged(ex, last), top)} (${shortDate(last!.date)})`
-                        : ' · chưa tập lần nào'}
+                        ? `${setLabel(asLogged(ex, last), top)} hôm ${shortDate(last!.date)}`
+                        : `${GEAR_LABELS[ex.gear].toLowerCase()}, chưa tập`}
                     </span>
                   </span>
                 </button>
@@ -146,7 +149,7 @@ export function ExerciseList({
                     {change ? (
                       <Delta pct={metric === 'e1rm' ? change.e1rm : change.volume} />
                     ) : (
-                      <span className="dim">mới</span>
+                      <span className="ex-new">mới</span>
                     )}
                   </button>
                 )}
@@ -169,7 +172,7 @@ export function ExerciseList({
       )}
 
       {!picked && deleted.length > 0 && (
-        <details className="card ex-deleted">
+        <details className="ex-deleted">
           <summary>Bài đã xoá ({deleted.length})</summary>
           <div className="list">
             {deleted.map((ex) => (

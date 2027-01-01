@@ -1,8 +1,8 @@
-import { useLayoutEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { IconArrowDown, IconCheck, IconChevron, IconEqual, IconTurbo } from '../components/icons'
 import { LiftSession } from '../components/LiftSession'
 import { RunSheet } from '../components/RunSheet'
-import { ScoreFoot, Scoreboard, type Tone } from '../components/Scoreboard'
+import { ScoreFoot, Scoreboard, useTone, type Tone } from '../components/Scoreboard'
 import { SessionReview } from '../components/SessionReview'
 import { SwitchSheet } from '../components/SwitchSheet'
 import { dateKey } from '../lib/dates'
@@ -78,14 +78,7 @@ export function Today({
   const tone: Tone =
     act === 'run' ? (turbo ? 'calisthenic' : 'run') : act === 'open' ? 'gym' : act
 
-  // Tab đang chọn mang cùng màu với ngày.
-  useLayoutEffect(() => {
-    const root = document.documentElement
-    root.dataset.tone = tone
-    return () => {
-      delete root.dataset.tone
-    }
-  }, [tone])
+  useTone(tone)
 
   const board: BoardProps = {
     data,
