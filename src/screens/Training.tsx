@@ -16,7 +16,7 @@ import { useData } from '../lib/hooks'
 import { isSessionLocked, liftDates, summarize, volumeShort } from '../lib/lift'
 import { dateKey } from '../lib/dates'
 import { sessionLabel } from '../lib/muscles'
-import { allExercises, exerciseMap, getDay, setLiftDone } from '../lib/storage'
+import { activeExercises, exerciseMap, getDay, setLiftDone } from '../lib/storage'
 import type { Exercise, LiftMode } from '../lib/types'
 
 type Sub = LiftMode | 'run'
@@ -76,7 +76,7 @@ function LiftModeView({
   const [creating, setCreating] = useState(false)
   const [progress, setProgress] = useState<Exercise | null>(null)
   const exerciseCount = useMemo(
-    () => allExercises(data).filter((ex) => ex.mode === mode).length,
+    () => activeExercises(data).filter((ex) => ex.mode === mode).length,
     [data, mode],
   )
 

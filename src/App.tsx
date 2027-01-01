@@ -1,6 +1,5 @@
 import { useCallback, useState, type ComponentType } from 'react'
-import { DevTools } from './components/DevTools'
-import { IconCloud, IconLift, IconProfile, IconSettings, IconToday } from './components/icons'
+import { IconCloud, IconHistory, IconLift, IconProfile, IconToday } from './components/icons'
 import { Popup } from './components/Popup'
 import { BOOT_AT, clearDraftsBefore, draftsBefore, type LiftDraft } from './lib/draft'
 import { dayLabel, n } from './lib/format'
@@ -8,24 +7,26 @@ import { useDrafts, useSync } from './lib/hooks'
 import { dateKey } from './lib/dates'
 import { downloadBackup } from './lib/storage'
 import { resolveFirstSync } from './lib/sync'
-import { Profile } from './screens/Profile'
+import { Body } from './screens/Body'
+import { History } from './screens/History'
 import { Settings } from './screens/Settings'
 import { Today } from './screens/Today'
 import { Training } from './screens/Training'
 
-type Tab = 'today' | 'training' | 'profile' | 'settings'
+type Tab = 'today' | 'training' | 'history' | 'body'
 
 const TABS: [Tab, ComponentType<{ className?: string }>, string][] = [
   ['today', IconToday, 'Hôm nay'],
   ['training', IconLift, 'Bài tập'],
-  ['profile', IconProfile, 'Profile'],
-  ['settings', IconSettings, 'Cài đặt'],
+  ['history', IconHistory, 'Lịch sử'],
+  ['body', IconProfile, 'Cơ thể'],
 ]
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('today')
   const [date, setDate] = useState(dateKey())
   const [resume, setResume] = useState<LiftDraft | null>(null)
+  const [settings, setSettings] = useState(false)
   const [resumeAsked, setResumeAsked] = useState(false)
   const drafts = useDrafts()
   const sync = useSync()
@@ -41,20 +42,25 @@ export default function App() {
 
   return (
     <div className="app">
-      {tab === 'today' && <Today date={date} setDate={setDate} />}
+      {tab === 'today' && (
+        <Today date={date} setDate={setDate} onSettings={() => setSettings(true)} />
+      )}
       {tab === 'training' && (
         <Training onOpenDay={openDay} resume={resume} onResumed={clearResume} />
       )}
-      {tab === 'profile' && <Profile onOpenDay={openDay} />}
-      {tab === 'settings' && <Settings />}
+      {tab === 'history' && <History onOpenDay={openDay} />}
+      {tab === 'body' && <Body />}
 
-      <DevTools
-        onSeeded={() => {
-          // Dữ liệu mẫu đổ vào 7 ngày gần nhất — kéo màn hình về hôm nay để thấy ngay.
-          setDate(dateKey())
-          setTab('today')
-        }}
-      />
+      {settings && (
+        <Settings
+          onBack={() => setSettings(false)}
+          onSeeded={() => {
+            // Dữ liệu mẫu đổ vào 7 ngày gần nhất — kéo màn hình về hôm nay để thấy ngay.
+            setDate(dateKey())
+            setSettings(false)
+          }}
+        />
+      )}
 
       <nav className="tabbar">
         {TABS.map(([key, Icon, label]) => (

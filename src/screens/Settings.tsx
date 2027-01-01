@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
+import { DevTools } from '../components/DevTools'
+import { Page } from '../components/Page'
 import { useData, useSync } from '../lib/hooks'
-
+import { usableItems } from '../lib/lift'
 import { sessionLabel } from '../lib/muscles'
 import {
   deleteWorkoutTemplate,
@@ -22,7 +24,8 @@ const WEEKDAY_OPTIONS = [
   [0, 'CN'],
 ] as const
 
-export function Settings() {
+/** Trang cài đặt, mở từ nút góc phải màn Hôm nay. */
+export function Settings({ onBack, onSeeded }: { onBack: () => void; onSeeded: () => void }) {
   const data = useData()
   const sync = useSync()
   const signedIn = Boolean(sync.email)
@@ -41,9 +44,7 @@ export function Settings() {
   }
 
   return (
-    <div className="screen">
-      <h1 className="h1">Cài đặt</h1>
-
+    <Page title="Cài đặt" onBack={onBack}>
       <section className="card col">
         <h2 className="h2">Cơ thể</h2>
         <div className="field">
@@ -59,6 +60,25 @@ export function Settings() {
         </div>
         <p className="dim" style={{ margin: 0 }}>
           Dùng để ước tính kcal đốt khi chạy, đi bộ dốc và volume bài thể trọng.
+        </p>
+      </section>
+
+      <section className="card col">
+        <h2 className="h2">Mục tiêu mỗi tuần</h2>
+        <div className="chips">
+          {[2, 3, 4, 5, 6, 7].map((goal) => (
+            <button
+              key={goal}
+              className="chip"
+              aria-pressed={s.weeklyGoal === goal}
+              onClick={() => setSettings({ weeklyGoal: goal })}
+            >
+              {goal} buổi
+            </button>
+          ))}
+        </div>
+        <p className="dim" style={{ margin: 0 }}>
+          Ngày nghỉ sẽ đếm xem tuần này bạn đã tập được mấy buổi.
         </p>
       </section>
 
@@ -90,8 +110,9 @@ export function Settings() {
         ) : (
           <div className="list">
             {(data.workoutTemplates ?? []).map((t) => {
+              const items = usableItems(t.items, exById)
               const label = sessionLabel(
-                t.items.map((i) => ({ exerciseId: i.exerciseId, sets: Array(i.sets) })),
+                items.map((i) => ({ exerciseId: i.exerciseId, sets: Array(i.sets) })),
                 exById,
               )
               return (
@@ -102,7 +123,7 @@ export function Settings() {
                     </span>
                     <span className="dim">
                       {t.mode === 'gym' ? 'Gym' : 'Calisthenic'}
-                      {label ? ` · ${label}` : ''} · {t.items.length} bài
+                      {label ? ` · ${label}` : ''} · {items.length} bài
                     </span>
                   </span>
                   <button
@@ -170,8 +191,9 @@ export function Settings() {
         >
           Xoá toàn bộ dữ liệu
         </button>
+        <DevTools onSeeded={onSeeded} />
       </section>
-    </div>
+    </Page>
   )
 }
 

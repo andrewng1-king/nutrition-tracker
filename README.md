@@ -52,6 +52,7 @@ src/
   lib/walk.ts            kcal đốt khi đi bộ dốc
   lib/storage.ts         localStorage + export/import backup
   lib/lift.ts            volume, 1RM, dropset, bước nhảy kg, lần trước, buổi mẫu
+  lib/today.ts           logic màn Hôm nay: gợi ý buổi, mục tiêu, trạng thái ngày, so lần trước
   lib/volume.ts          volume theo tuần / tháng / nhóm cơ
   lib/setRows.ts         dòng nhập set: tick, set chờ lưu, dựng từ log / kế hoạch / lần trước
   lib/draft.ts           bản nháp ô nhập set, sống qua lúc app bị tắt
@@ -60,9 +61,25 @@ src/
   lib/syncCore.ts        phần logic thuần của đồng bộ (gộp ngày, giải xung đột)
   lib/format.ts          định dạng tiếng Việt, tìm kiếm không dấu
   components/            sheet, popup, buổi tập, biểu đồ, icon
-  screens/               Today, Training, Profile (Body, History), Settings
+  screens/               Today, Training, History, Body, Settings (mở từ góc phải màn Hôm nay)
 supabase/migrations/     SQL tạo bảng + RLS, chạy trong Supabase SQL Editor
 ```
+
+## Màn Hôm nay
+
+Một bảng điểm cho việc cần làm tiếp theo. Màu nền là loại ngày: lime = gym, xanh = chạy, cam =
+calisthenic / Turbo, xám nhạt = nghỉ. Con số to là buổi trước, tập xong thì thành kết quả hôm nay.
+
+- **Gợi ý buổi**: buổi mẫu có nhóm cơ chính nghỉ lâu nhất. Chưa có mẫu thì lấy các buổi gần đây.
+  **Đổi buổi** để chọn buổi khác, chạy, calisthenic hoặc nghỉ.
+- **Mục tiêu**: thêm 1 rep so với lần trước; đã chạm 12 rep thì lên một nấc tạ và lùi 2 rep.
+- **Mục tiêu tuần** (số buổi) và ngày chạy chỉnh ở **Cài đặt**, nút góc phải.
+
+## Xoá bài không tập nữa
+
+Tab **Bài tập → Danh sách bài → Xoá bớt**, tick các bài rồi xoá; hoặc mở một bài và bấm **Xoá bài
+này khỏi app**. Áp dụng cho cả bài có sẵn. Bài biến mất khỏi danh sách, buổi mẫu và gợi ý, còn các
+buổi đã tập giữ nguyên số liệu. Lấy lại ở mục **Bài đã xoá** cuối danh sách.
 
 ## Buổi tập tạ
 
@@ -86,7 +103,7 @@ supabase/migrations/     SQL tạo bảng + RLS, chạy trong Supabase SQL Edito
 
 ## Buổi chạy bộ
 
-Bấm **Chạy bộ** ở màn Hôm nay rồi **Nhập số liệu** để nhập quãng đường, thời gian và độ cao —
+Ngày chạy thì bấm **Nhập buổi chạy** ở màn Hôm nay (ngày khác: **Đổi buổi → Chạy bộ**) để nhập quãng đường, thời gian và độ cao —
 hoặc nhập thẳng từ file Strava: mở activity trên Strava → menu ⋯ → **Export GPX**, chọn file.
 File GPX/TCX được parse ngay trên máy (haversine cho quãng đường, timestamp cho thời gian,
 lọc nhiễu GPS dưới 1m khi cộng độ cao). Không cần đăng nhập Strava, không gửi dữ liệu đi đâu.

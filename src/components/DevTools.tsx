@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { seedDemoWeek } from '../lib/demo'
 import { dayLabel, lastNDays, shortDate } from '../lib/format'
 import { useSync } from '../lib/hooks'
@@ -7,48 +7,30 @@ import { IconScrewdriver } from './icons'
 import { Popup } from './Popup'
 
 /**
- * Nút công cụ để thử app: nạp một tuần dữ liệu giả rồi đi xem các màn hình tổng
- * hợp (tiến bộ sức nâng, buổi chạy, lịch sử) có chạy đúng không.
+ * Nút công cụ để thử app, nằm cuối trang Cài đặt: nạp một tuần dữ liệu giả rồi đi
+ * xem các màn hình tổng hợp (tiến bộ sức nâng, buổi chạy, lịch sử) chạy ra sao.
  *
  * Nạp mẫu GHI ĐÈ dữ liệu thật, nên luôn hỏi lại một lần trước khi ghi.
  */
-export function DevTools({ onSeeded }: { onSeeded?: () => void }) {
+export function DevTools({ onSeeded }: { onSeeded: () => void }) {
   const [open, setOpen] = useState(false)
-  const [result, setResult] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!result) return
-    const t = setTimeout(() => setResult(null), 3200)
-    return () => clearTimeout(t)
-  }, [result])
 
   return (
     <>
-      <button
-        className="dev-fab"
-        onClick={() => setOpen(true)}
-        aria-label="Công cụ thử nghiệm"
-        title="Công cụ thử nghiệm"
-      >
-        <IconScrewdriver className="ico" />
+      <button className="btn full" onClick={() => setOpen(true)}>
+        Công cụ thử nghiệm
       </button>
-
-      {result && <div className="dev-toast">{result}</div>}
 
       {open && (
         <DevSheet
           onClose={() => setOpen(false)}
           onSeed={() => {
-            const { from, to } = seedDemoWeek()
-            setOpen(false)
-            setResult(`Đã nạp 7 ngày mẫu: ${shortDate(from)} → ${shortDate(to)}`)
-            onSeeded?.()
+            seedDemoWeek()
+            onSeeded()
           }}
           onReset={() => {
             resetAll()
-            setOpen(false)
-            setResult('Đã xoá sạch dữ liệu.')
-            onSeeded?.()
+            onSeeded()
           }}
         />
       )}

@@ -29,15 +29,6 @@ export function IconHistory({ className }: Props) {
   )
 }
 
-export function IconBody({ className }: Props) {
-  return (
-    <svg {...base} className={className}>
-      <rect x="2.6" y="8.4" width="18.8" height="7.2" rx="2.2" />
-      <path d="M7 8.4v3M12 8.4v4.2M17 8.4v3" />
-    </svg>
-  )
-}
-
 export function IconSettings({ className }: Props) {
   return (
     <svg {...base} className={className}>
@@ -61,16 +52,6 @@ export function IconProfile({ className }: Props) {
     <svg {...base} className={className}>
       <circle cx="12" cy="8.4" r="3.7" />
       <path d="M4.8 20.2a7.2 7.2 0 0 1 14.4 0" />
-    </svg>
-  )
-}
-
-export function IconRun({ className }: Props) {
-  return (
-    <svg {...base} className={className}>
-      <circle cx="14.6" cy="4.6" r="1.9" />
-      <path d="M8.2 21l2.6-5.2-2.4-2.4 1.2-4.6 3.6-1.4 2.8 3 3 1" />
-      <path d="M10.8 15.8l3.4 1.6.8 3.6M9.6 8.8 6 9.8l-1.2 2.8" />
     </svg>
   )
 }
@@ -228,11 +209,31 @@ export function IconScrewdriver({ className }: Props) {
   )
 }
 
-export function IconFlame({ className }: Props) {
+/** Hai vạch ngang — bằng lần trước. */
+export function IconEqual({ className }: Props) {
+  return (
+    <svg {...base} className={className} strokeWidth={2.4}>
+      <path d="M6 9.5h12M6 14.5h12" />
+    </svg>
+  )
+}
+
+/** Trăng khuyết — ngày nghỉ. */
+export function IconMoon({ className }: Props) {
   return (
     <svg {...base} className={className}>
-      <path d="M13 2.6c.5 2.6-.6 4.3-2 5.7-1.6 1.6-3.6 3-3.6 6.1a6.6 6.6 0 0 0 13.2 0c0-3.4-2.2-5.6-4.4-8.2" />
-      <path d="M12 21a3.2 3.2 0 0 1-3.2-3.2c0-1.8 1.6-2.7 2.4-4.1.9 1.3 4 2.2 4 4.1A3.2 3.2 0 0 1 12 21Z" />
+      <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z" />
+    </svg>
+  )
+}
+
+/** Người đu xà — calisthenic. */
+export function IconPullUp({ className }: Props) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M3 4h18M8 4v5M16 4v5" />
+      <circle cx="12" cy="10" r="2.5" />
+      <path d="m8 9 2 6v5M16 9l-2 6v5" />
     </svg>
   )
 }
