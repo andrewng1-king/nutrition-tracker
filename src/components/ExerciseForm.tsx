@@ -3,8 +3,14 @@ import { useData } from '../lib/hooks'
 import { DEFAULT_KG_STEP, GEAR_LABELS, parseKg } from '../lib/lift'
 import { LIFT_GROUPS, LIFT_GROUP_LABELS, LIFT_SUBS, SUB_LABELS } from '../lib/muscles'
 import { kgInput } from '../lib/setRows'
-import { deleteExercise, isOverriddenSeedExercise, saveExercise } from '../lib/storage'
+import {
+  isOverriddenSeedExercise,
+  resetExercise,
+  restoreExercise,
+  saveExercise,
+} from '../lib/storage'
 import type { Exercise, LiftGear, LiftGroup, LiftMode, LiftSub } from '../lib/types'
+import { DeleteExercises } from './DeleteExercises'
 
 const GEARS: LiftGear[] = ['stack', 'db', 'smith', 'bar', 'body']
 
@@ -31,12 +37,15 @@ export function ExerciseForm({
   mode,
   onDone,
   onCancel,
+  onDeleted = onCancel,
 }: {
   existing?: Exercise
   defaultGroup: LiftGroup
   mode: LiftMode
   onDone: (id: string) => void
   onCancel: () => void
+  /** bài vừa bị xoá khỏi app — mặc định đóng form như bấm Huỷ */
+  onDeleted?: () => void
 }) {
   const data = useData()
   const initialGear: LiftGear = existing?.gear ?? (mode === 'calisthenic' ? 'body' : 'stack')
@@ -50,8 +59,10 @@ export function ExerciseForm({
   const [unilateral, setUnilateral] = useState(existing?.unilateral ?? false)
   const [kgStep, setKgStep] = useState(kgInput(existing?.kgStep ?? DEFAULT_KG_STEP))
   const step = parseKg(kgStep)
+  const [deleting, setDeleting] = useState(false)
 
-  const canReset = existing ? isOverriddenSeedExercise(existing.id, data) : false
+  const canReset =
+    existing && !existing.deleted ? isOverriddenSeedExercise(existing.id, data) : false
   const effectivePerSide = perSide && allowPerSide(gear)
   // Ví dụ volume theo đúng hai cờ đang chọn — bật cả hai thì thấy ngay là nhân 4.
   const sampleVolume = 20 * (effectivePerSide ? 2 : 1) * 10 * (unilateral ? 2 : 1)
@@ -224,7 +235,7 @@ export function ExerciseForm({
         <button
           className="btn full"
           onClick={() => {
-            deleteExercise(existing.id)
+            resetExercise(existing.id)
             onDone(existing.id)
           }}
         >
@@ -232,21 +243,34 @@ export function ExerciseForm({
         </button>
       )}
 
-      {existing?.custom && (
-        <button
-          className="btn danger full"
-          onClick={() => {
-            deleteExercise(existing.id)
-            onCancel()
-          }}
-        >
-          Xoá bài này
-        </button>
-      )}
-
       <button className="btn full" onClick={onCancel}>
         Huỷ
       </button>
+
+      {existing &&
+        (existing.deleted ? (
+          <button
+            className="btn full"
+            onClick={() => {
+              restoreExercise(existing.id)
+              onDone(existing.id)
+            }}
+          >
+            Khôi phục bài đã xoá
+          </button>
+        ) : (
+          <button className="btn danger full" onClick={() => setDeleting(true)}>
+            Xoá bài này khỏi app
+          </button>
+        ))}
+
+      {deleting && existing && (
+        <DeleteExercises
+          exercises={[existing]}
+          onClose={() => setDeleting(false)}
+          onDeleted={onDeleted}
+        />
+      )}
     </>
   )
 }

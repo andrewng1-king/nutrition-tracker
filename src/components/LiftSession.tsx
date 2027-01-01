@@ -11,7 +11,7 @@ import {
   lastSetsFor,
   parseKg,
   planFromSession,
-  planFromTemplate,
+  planWithTargets,
   priorBestE1rm,
   recentSessions,
   setLabel,
@@ -20,6 +20,7 @@ import {
   shortSet,
   suggestDropKg,
   summarize,
+  usableItems,
   volumeShort,
 } from '../lib/lift'
 import { dateKey } from '../lib/dates'
@@ -37,8 +38,8 @@ import {
   rowToSet,
 } from '../lib/setRows'
 import {
+  activeExercises,
   addToPlan,
-  allExercises,
   clearPlan,
   clearWorkout,
   exerciseMap,
@@ -90,7 +91,7 @@ export function LiftSession({
   const day = getDay(date, data)
   const bodyKg = data.settings.weightKg
   const exercises = useMemo(
-    () => allExercises(data).filter((ex) => ex.mode === mode),
+    () => activeExercises(data).filter((ex) => ex.mode === mode),
     [data, mode],
   )
   const exById = useMemo(() => exerciseMap(data), [data])
@@ -134,6 +135,7 @@ export function LiftSession({
           mode={mode}
           onDone={(id) => setView({ kind: 'edit', exerciseId: id })}
           onCancel={back}
+          onDeleted={toSession}
         />
       </Page>
     )
@@ -418,7 +420,8 @@ function StartSession({
           </p>
           <div className="list">
             {recent.map((s) => {
-              const sets = s.entries.reduce((sum, e) => sum + e.sets.length, 0)
+              const entries = s.entries.filter((e) => !exById.get(e.exerciseId)?.deleted)
+              const sets = entries.reduce((sum, e) => sum + e.sets.length, 0)
               return (
                 <div key={s.date} className="list-item compact">
                   <span className="grow">
@@ -426,10 +429,14 @@ function StartSession({
                       {sessionLabel(s.entries, exById) || 'Buổi tập'}
                     </span>
                     <span className="dim">
-                      {weekday(s.date)} {shortDate(s.date)} · {s.entries.length} bài · {sets} set
+                      {weekday(s.date)} {shortDate(s.date)} · {entries.length} bài · {sets} set
                     </span>
                   </span>
-                  <button className="btn sm" onClick={() => addToPlan(date, planFromSession(s))}>
+                  <button
+                    className="btn sm"
+                    disabled={entries.length === 0}
+                    onClick={() => addToPlan(date, planFromSession({ ...s, entries }))}
+                  >
                     Log sẵn
                   </button>
                 </div>
@@ -449,7 +456,7 @@ function StartSession({
           <h3 className="h2">Buổi mẫu</h3>
           <div className="list">
             {templates.map((t) => {
-              const items = t.items.filter((i) => exById.has(i.exerciseId))
+              const items = usableItems(t.items, exById)
               const sets = items.reduce((sum, i) => sum + i.sets, 0)
               const label = sessionLabel(
                 items.map((i) => ({ exerciseId: i.exerciseId, sets: Array(i.sets) })),
@@ -469,7 +476,7 @@ function StartSession({
                   <button
                     className="btn sm"
                     disabled={items.length === 0}
-                    onClick={() => addToPlan(date, planFromTemplate(data, { ...t, items }, date))}
+                    onClick={() => addToPlan(date, planWithTargets(data, t, date, exById))}
                   >
                     Dùng
                   </button>

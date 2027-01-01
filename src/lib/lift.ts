@@ -97,7 +97,7 @@ export function suggestDropKg(prevKg: number, step: number): number {
 }
 
 /** Set nặng nhất; cùng mức tạ thì set nhiều rep hơn thắng. */
-export function topSet(e: LiftEntry): LiftSet | undefined {
+export function topSet(e: Pick<LiftEntry, 'sets'>): LiftSet | undefined {
   return e.sets.reduce<LiftSet | undefined>((best, s) => {
     if (!best) return s
     if (s.kg !== best.kg) return s.kg > best.kg ? s : best
@@ -398,7 +398,7 @@ export function planFromSession(session: PastSession): PlanItem[] {
  */
 export function planFromTemplate(
   data: AppData,
-  template: WorkoutTemplate,
+  template: Partial<WorkoutTemplate> & Pick<WorkoutTemplate, 'items'>,
   date: string,
 ): PlanItem[] {
   return template.items.map((item) => {
@@ -409,6 +409,50 @@ export function planFromTemplate(
     })
     return { exerciseId: item.exerciseId, sets }
   })
+}
+
+/** Các bài của buổi mẫu còn dùng được — bỏ bài đã xoá khỏi app. */
+export function usableItems(
+  items: WorkoutTemplate['items'],
+  exById: Map<string, Exercise>,
+): WorkoutTemplate['items'] {
+  return items.filter((i) => {
+    const ex = exById.get(i.exerciseId)
+    return ex !== undefined && !ex.deleted
+  })
+}
+
+/** Đủ từng này rep thì lên tạ thay vì thêm rep. */
+export const REPS_TO_ADD_KG = 12
+
+/**
+ * Mục tiêu lần này: nhỉnh hơn lần trước một chút. Set nặng nhất thêm 1 rep; đã chạm
+ * 12 rep thì lên một nấc tạ và lùi 2 rep (12 → 10). Các set ngang set nặng nhất đi
+ * cùng, set khởi động và set sau đuối hơn giữ nguyên. Tay không thì chỉ thêm rep.
+ */
+export function targetSets(ex: Exercise, last: LiftSet[]): LiftSet[] {
+  const top = topSet({ sets: last })
+  if (!top || top.reps <= 0) return last
+  const addKg = top.reps >= REPS_TO_ADD_KG && top.kg > 0
+  return last.map((s) => {
+    if (s.kg !== top.kg || s.reps !== top.reps) return s
+    return addKg
+      ? { ...s, kg: stepValue(s.kg, kgStepFor(ex), 1), reps: s.reps - 2 }
+      : { ...s, reps: s.reps + 1 }
+  })
+}
+
+/** Kế hoạch từ danh sách bài, kg/rep là mục tiêu tính từ lần tập gần nhất. */
+export function planWithTargets(
+  data: AppData,
+  template: Pick<WorkoutTemplate, 'items'>,
+  date: string,
+  exById: Map<string, Exercise>,
+): PlanItem[] {
+  return planFromTemplate(data, { items: usableItems(template.items, exById) }, date).map((p) => ({
+    ...p,
+    sets: targetSets(exById.get(p.exerciseId)!, p.sets),
+  }))
 }
 
 /**

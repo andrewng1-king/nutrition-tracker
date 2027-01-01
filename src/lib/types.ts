@@ -102,6 +102,12 @@ export interface Exercise {
   /** true for user-created exercises (editable / deletable) */
   custom?: boolean
   note?: string
+  /**
+   * Người dùng đã xoá bài khỏi app: không hiện ở danh sách, lúc chọn bài, buổi mẫu
+   * hay gợi ý nữa. Vẫn giữ bản ghi vì buổi tập cũ chỉ lưu id — mất bản ghi là mất
+   * tên, volume và kỷ lục của mọi buổi từng tập bài đó.
+   */
+  deleted?: boolean
   /** bước nhảy của nút −/+ ở ô kg; không có thì 2,5 — máy nấc 5 kg thì đặt 5 */
   kgStep?: number
 }
@@ -194,6 +200,8 @@ export interface Settings {
   /** dùng để ước tính kcal đốt và volume bài thể trọng */
   weightKg: number
   runDayWeekdays: number[]
+  /** số buổi muốn tập mỗi tuần — màn Hôm nay đếm theo số này */
+  weeklyGoal: number
 }
 
 /**

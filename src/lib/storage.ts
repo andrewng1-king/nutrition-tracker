@@ -35,17 +35,24 @@ function emptyData(): AppData {
   }
 }
 
+/**
+ * Bù các trường còn thiếu. Dữ liệu từ máy này, file backup hay Supabase đều có thể
+ * do bản cũ ghi, chưa có cài đặt mới thêm — thiếu thì lấy mặc định.
+ */
+function complete(d: Partial<AppData>): AppData {
+  return {
+    ...emptyData(),
+    ...d,
+    version: VERSION,
+    settings: { ...DEFAULT_SETTINGS, ...(d.settings ?? {}) },
+  }
+}
+
 function load(): AppData {
   try {
     const raw = localStorage.getItem(KEY)
     if (!raw) return emptyData()
-    const parsed = JSON.parse(raw) as Partial<AppData>
-    return {
-      ...emptyData(),
-      ...parsed,
-      version: VERSION,
-      settings: { ...DEFAULT_SETTINGS, ...(parsed.settings ?? {}) },
-    }
+    return complete(JSON.parse(raw) as Partial<AppData>)
   } catch {
     // Corrupt storage must not brick the app — start clean rather than crash.
     return emptyData()
@@ -88,7 +95,7 @@ export const store = {
   },
   /** Ghi dữ liệu kéo từ Supabase về — không kích hoạt đẩy ngược lên. */
   applyRemote(fn: (d: AppData) => AppData) {
-    commit({ ...emptyData(), ...fn(data), version: VERSION }, 'remote')
+    commit(complete(fn(data)), 'remote')
   },
 }
 
@@ -103,13 +110,20 @@ const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(
 const SEED_BY_ID = new Map(SEED_EXERCISES.map((e) => [e.id, e]))
 
 /**
- * Bài có sẵn + bài tự thêm. Bản custom trùng id sẽ ghi đè bài gốc (đổi tên, đổi quy ước kg).
+ * Bài có sẵn + bài tự thêm, GỒM CẢ bài đã xoá: lịch sử và biểu đồ cần tên và quy ước
+ * kg của chúng. Chỗ nào cho người dùng chọn bài thì dùng `activeExercises`.
+ * Bản custom trùng id sẽ ghi đè bài gốc (đổi tên, đổi quy ước kg).
  * Bản lưu từ thời nhóm split được quy về nhóm cơ ngay lúc đọc.
  */
 export function allExercises(d: AppData = data): Exercise[] {
   const custom = (d.customExercises ?? []).map((e) => normalizeExercise(e, SEED_BY_ID.get(e.id)))
   const overridden = new Set(custom.map((e) => e.id))
   return [...SEED_EXERCISES.filter((e) => !overridden.has(e.id)), ...custom]
+}
+
+/** Các bài còn dùng — bỏ những bài người dùng đã xoá khỏi app. */
+export function activeExercises(d: AppData = data): Exercise[] {
+  return allExercises(d).filter((e) => !e.deleted)
 }
 
 export function exerciseMap(d: AppData = data): Map<string, Exercise> {
@@ -119,21 +133,81 @@ export function exerciseMap(d: AppData = data): Map<string, Exercise> {
 export function saveExercise(ex: Omit<Exercise, 'id'> & { id?: string }) {
   const id = ex.id ?? `ex-${uid()}`
   const isSeed = SEED_EXERCISES.some((s) => s.id === id)
-  update((d) => ({
-    ...d,
-    customExercises: [
-      ...(d.customExercises ?? []).filter((e) => e.id !== id),
-      { ...ex, id, custom: !isSeed } as Exercise,
-    ],
-  }))
+  update((d) => {
+    // Sửa quy ước kg của một bài đã xoá (mở từ buổi cũ) không làm bài sống lại.
+    const deleted = (d.customExercises ?? []).find((e) => e.id === id)?.deleted
+    return {
+      ...d,
+      customExercises: [
+        ...(d.customExercises ?? []).filter((e) => e.id !== id),
+        { ...ex, id, custom: !isSeed, ...(deleted ? { deleted } : {}) } as Exercise,
+      ],
+    }
+  })
   return id
 }
 
-/** Bỏ bản ghi đè để bài có sẵn quay về mặc định; bài tự thêm thì xoá hẳn. */
-export function deleteExercise(id: string) {
+/** Bỏ bản ghi đè để bài có sẵn quay về tên và thiết lập gốc. */
+export function resetExercise(id: string) {
+  if (!SEED_BY_ID.has(id)) return
   update((d) => ({
     ...d,
     customExercises: (d.customExercises ?? []).filter((e) => e.id !== id),
+  }))
+}
+
+/**
+ * Xoá bài khỏi app, cả bài có sẵn lẫn bài tự thêm. Chỉ đánh dấu chứ không bỏ bản
+ * ghi, xem `Exercise.deleted`. Bài đang nằm trong kế hoạch hôm nay thì gỡ ra luôn;
+ * set đã tập vẫn giữ.
+ */
+export function deleteExercises(ids: string[], today = dateKey()) {
+  const drop = new Set(ids)
+  update((d) => {
+    const gone = allExercises(d)
+      .filter((e) => drop.has(e.id))
+      .map((e) => ({ ...e, deleted: true }))
+    const days = Object.fromEntries(
+      Object.entries(d.days).map(([date, day]) => {
+        if (date < today || !day.plan?.some((p) => drop.has(p.exerciseId))) return [date, day]
+        const plan = day.plan.filter((p) => !drop.has(p.exerciseId))
+        return [date, { ...day, plan: plan.length > 0 ? plan : undefined }]
+      }),
+    )
+    return {
+      ...d,
+      days,
+      customExercises: [...(d.customExercises ?? []).filter((e) => !drop.has(e.id)), ...gone],
+    }
+  })
+}
+
+const sameExercise = (a: Exercise, b: Exercise) => {
+  const key = (e: Exercise) =>
+    JSON.stringify([
+      e.name,
+      e.group,
+      e.subs ?? [],
+      e.mode,
+      e.gear,
+      Boolean(e.perSide),
+      Boolean(e.unilateral),
+      e.note ?? '',
+      e.kgStep ?? 0,
+    ])
+  return key(a) === key(b)
+}
+
+/** Đưa bài đã xoá trở lại. Bài có sẵn chưa từng sửa thì bỏ luôn bản ghi đè. */
+export function restoreExercise(id: string) {
+  const seed = SEED_BY_ID.get(id)
+  update((d) => ({
+    ...d,
+    customExercises: (d.customExercises ?? []).flatMap((e) => {
+      if (e.id !== id) return [e]
+      const { deleted: _deleted, ...rest } = e
+      return seed && sameExercise(normalizeExercise(rest, seed), seed) ? [] : [rest]
+    }),
   }))
 }
 
@@ -254,18 +328,6 @@ export function setTurbo(date: string, on: boolean) {
   )
 }
 
-export function toggleDayType(date: string, type: DayType, current: DayType[]) {
-  const has = current.includes(type)
-  if (type === 'rest') {
-    setDayTypes(date, has ? [] : ['rest'])
-    return
-  }
-  const next = has
-    ? current.filter((t) => t !== type)
-    : [...current.filter((t) => t !== 'rest'), type]
-  setDayTypes(date, next)
-}
-
 /**
  * Xoá buổi tập của một chế độ: chỉ các bài thuộc `exerciseIds`, để xoá buổi gym
  * không cuốn luôn buổi calisthenic cùng ngày. Bỏ luôn dấu đã chốt của chế độ đó —
@@ -333,6 +395,67 @@ export function addToPlan(date: string, items: PlanItem[]) {
   )
 }
 
+const ran = (day: DayLog) => (day.run?.distanceKm ?? 0) > 0
+
+/** Kế hoạch chỉ còn các bài đã có set trong log — đổi buổi không đụng tới phần đã tập. */
+const loggedPlan = (day: DayLog) => {
+  const logged = new Set((day.lifts ?? []).map((e) => e.exerciseId))
+  return (day.plan ?? []).filter((p) => logged.has(p.exerciseId))
+}
+
+const hasMode = (day: DayLog, mode: LiftMode, exById: Map<string, Exercise>) =>
+  (day.lifts ?? []).some((e) => exById.get(e.exerciseId)?.mode === mode)
+
+/**
+ * Chọn buổi tập cho ngày: thay kế hoạch chưa tập bằng các bài này và đổi nhãn ngày
+ * theo. Đã chạy rồi thì giữ nhãn chạy — chạy + calisthenic là ngày Turbo.
+ * `items` rỗng = tập tự do, tự thêm bài.
+ */
+export function chooseWorkout(date: string, mode: LiftMode, items: PlanItem[]) {
+  update((d) => {
+    const exById = exerciseMap(d)
+    return withDay(d, date, (day) => {
+      const kept = loggedPlan(day)
+      const have = new Set(kept.map((p) => p.exerciseId))
+      const plan = [...kept, ...items.filter((p) => !have.has(p.exerciseId))]
+      const turbo = ran(day) && mode === 'calisthenic' && !hasMode(day, 'gym', exById)
+      const dayTypes: DayType[] = !ran(day) ? ['lift'] : turbo ? ['run'] : ['run', 'lift']
+      return {
+        ...day,
+        plan: plan.length > 0 ? plan : undefined,
+        dayTypes,
+        isRunDay: ran(day),
+        turbo: turbo || undefined,
+        liftDone: withoutMode(day.liftDone, mode),
+      }
+    })
+  })
+}
+
+/** Chọn chạy bộ cho ngày. Đã tập calisthenic rồi thì thành ngày Turbo. */
+export function chooseRun(date: string) {
+  update((d) => {
+    const exById = exerciseMap(d)
+    return withDay(d, date, (day) => {
+      const plan = loggedPlan(day)
+      const gym = hasMode(day, 'gym', exById)
+      return {
+        ...day,
+        plan: plan.length > 0 ? plan : undefined,
+        dayTypes: gym ? ['run', 'lift'] : ['run'],
+        isRunDay: true,
+        turbo: (!gym && hasMode(day, 'calisthenic', exById)) || undefined,
+      }
+    })
+  })
+}
+
+/** Chọn nghỉ: bỏ luôn kế hoạch chưa tập. */
+export function chooseRest(date: string) {
+  clearPlan(date)
+  setDayTypes(date, ['rest'])
+}
+
 /** Bỏ các bài thuộc `exerciseIds` khỏi kế hoạch; không truyền gì = bỏ cả kế hoạch. */
 export function clearPlan(date: string, exerciseIds?: string[]) {
   update((d) =>
@@ -379,7 +502,7 @@ export function importJSON(raw: string): { ok: true } | { ok: false; error: stri
     if (typeof parsed !== 'object' || parsed === null || !parsed.days) {
       return { ok: false, error: 'File không đúng định dạng backup.' }
     }
-    commit({ ...emptyData(), ...parsed, version: VERSION })
+    commit(complete(parsed))
     return { ok: true }
   } catch (err) {
     return { ok: false, error: `Không đọc được file: ${(err as Error).message}` }
@@ -405,7 +528,7 @@ export function resetAll() {
  * dựng 7 ngày qua API từng-hành-động sẽ là hơn trăm lần ghi localStorage liên tiếp.
  */
 export function replaceAll(next: AppData) {
-  commit({ ...emptyData(), ...next, version: VERSION })
+  commit(complete(next))
 }
 
 /** State rỗng để dựng dữ liệu mẫu từ đầu mà không phải nhân bản `emptyData`. */

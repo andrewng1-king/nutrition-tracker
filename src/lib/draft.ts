@@ -105,6 +105,15 @@ export function clearDrafts(date: string, exerciseIds: string[]) {
   if (Object.keys(next).length !== Object.keys(drafts).length) set(next, 'local')
 }
 
+/** Bỏ nháp của các bài này ở mọi ngày — dùng khi xoá hẳn bài khỏi app. */
+export function clearDraftsOf(exerciseIds: string[]) {
+  const drop = new Set(exerciseIds)
+  const next = Object.fromEntries(
+    Object.entries(drafts).filter(([, d]) => !drop.has(d.exerciseId)),
+  )
+  if (Object.keys(next).length !== Object.keys(drafts).length) set(next, 'local')
+}
+
 /** Bỏ mọi nháp ghi trước `before` — nút "Bỏ" ở câu hỏi lúc mở app. */
 export function clearDraftsBefore(before: number) {
   const next = Object.fromEntries(

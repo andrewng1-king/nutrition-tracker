@@ -4,6 +4,7 @@ import type { DayLog, DayType, Settings } from './types'
 export const DEFAULT_SETTINGS: Settings = {
   weightKg: 60,
   runDayWeekdays: [2, 0], // Thứ 3 (getDay()===2) và Chủ nhật (0)
+  weeklyGoal: 6,
 }
 
 /**

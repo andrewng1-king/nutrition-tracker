@@ -1,0 +1,92 @@
+import type { CSSProperties, ReactNode } from 'react'
+import { dateKey } from '../lib/dates'
+import { shiftDate } from '../lib/format'
+import { fullDate, type WeekDay } from '../lib/today'
+import { IconChevron, IconSettings } from './icons'
+
+/** Loại ngày, mỗi loại một màu nền: nhìn màu là biết hôm nay tập gì. */
+export type Tone = 'gym' | 'run' | 'calisthenic' | 'rest'
+
+/** Bề ngang từng ký tự của Barlow Condensed 700, tính theo cỡ chữ. */
+const charWidth = (c: string) => (/[.,:]/.test(c) ? 0.25 : c === '/' ? 0.36 : 0.47)
+const textWidth = (s: string) => [...s].reduce((sum, c) => sum + charWidth(c), 0)
+/** Đơn vị nhỏ hơn con số chừng này lần. */
+const UNIT = 0.3
+
+/**
+ * Bảng điểm của ngày: nền một màu, một con số thật to để vượt qua, và bảy ngày trong
+ * tuần. Chạm vào một ngày đã qua để xem lại ngày đó.
+ */
+export function Scoreboard({
+  tone,
+  date,
+  setDate,
+  onSettings,
+  title,
+  value,
+  unit,
+  note,
+  week,
+}: {
+  tone: Tone
+  date: string
+  setDate: (d: string) => void
+  onSettings: () => void
+  title: string
+  value: string
+  unit: string
+  note: string
+  week: WeekDay[]
+}) {
+  const today = dateKey()
+  // Số dài (12.400 kg) tự thu lại cho vừa bề ngang thay vì tràn khỏi màn.
+  const em = textWidth(value) + textWidth(unit) * UNIT + 0.1
+
+  return (
+    <section className="sb" data-tone={tone}>
+      <header className="sb-head">
+        <span className="sb-date">{fullDate(date)}</span>
+        <span className="sb-nav">
+          <button onClick={() => setDate(shiftDate(date, -1))} aria-label="Ngày trước">
+            <IconChevron className="ico left" />
+          </button>
+          {date < today && (
+            <button onClick={() => setDate(shiftDate(date, 1))} aria-label="Ngày sau">
+              <IconChevron className="ico right" />
+            </button>
+          )}
+          <button onClick={onSettings} aria-label="Cài đặt">
+            <IconSettings className="ico" />
+          </button>
+        </span>
+      </header>
+
+      <h1 className="sb-title">{title}</h1>
+      <p className="sb-score" style={{ '--em': em } as CSSProperties}>
+        {value}
+        <span className="sb-unit">{unit}</span>
+      </p>
+      <p className="sb-note">{note}</p>
+
+      <div className="sb-week" role="group" aria-label="Các ngày trong tuần">
+        {week.map((d) => (
+          <button
+            key={d.date}
+            data-done={d.done || undefined}
+            aria-current={d.date === date ? 'date' : undefined}
+            aria-label={`${fullDate(d.date)}${d.done ? ', đã tập' : ''}`}
+            disabled={d.date > today}
+            onClick={() => setDate(d.date)}
+          >
+            {d.label}
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+/** Hàng nút dính ngay trên thanh tab. */
+export function ScoreFoot({ children }: { children: ReactNode }) {
+  return <div className="sb-foot">{children}</div>
+}

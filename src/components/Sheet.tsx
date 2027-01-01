@@ -7,10 +7,11 @@ interface Props {
   onClose: () => void
   children: ReactNode
   action?: ReactNode
+  className?: string
 }
 
 /** Gắn vào `body` như `Popup` — vuốt trên nền mờ không được cuộn trang phía sau. */
-export function Sheet({ title, onClose, children, action }: Props) {
+export function Sheet({ title, onClose, children, action, className }: Props) {
   useOverlay(onClose)
 
   return createPortal(
@@ -21,7 +22,7 @@ export function Sheet({ title, onClose, children, action }: Props) {
       }}
     >
       <div
-        className="sheet"
+        className={className ? `sheet ${className}` : 'sheet'}
         role="dialog"
         aria-modal="true"
         aria-label={title}
