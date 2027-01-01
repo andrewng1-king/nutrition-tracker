@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS } from './macros'
+import { DEFAULT_SETTINGS } from './dayTypes'
 import {
   changedDays,
   hasLocalData,
@@ -98,11 +98,11 @@ describe('mergeFirstSync', () => {
       '2026-09-02': day('2026-09-02', 'chỉ máy có'),
     })
     local.customFoods = [
-      { id: 'a', name: 'A', category: 'khac', servingSize: 1, servingUnit: 'phần', kcal: 1, protein: 0, fat: 0, carb: 0 },
+      { id: 'a' },
     ]
     const remoteMeta = metaOf(data())
     remoteMeta.customFoods = [
-      { id: 'b', name: 'B', category: 'khac', servingSize: 1, servingUnit: 'phần', kcal: 2, protein: 0, fat: 0, carb: 0 },
+      { id: 'b' },
     ]
     const { data: merged, dirtyDays } = mergeFirstSync(
       local,
@@ -114,6 +114,13 @@ describe('mergeFirstSync', () => {
     expect(merged.days['2026-09-02'].note).toBe('chỉ máy có')
     expect(dirtyDays).toEqual({ '2026-09-02': 999 })
     expect(merged.customFoods.map((f) => f.id)).toEqual(['b', 'a'])
+  })
+
+  it('carries old food data through the app_state row instead of dropping it', () => {
+    const local = data()
+    local.templates = [{ id: 't' }]
+    local.lastCosts = { 'uc-ga': 260 }
+    expect(metaOf(local)).toMatchObject({ templates: [{ id: 't' }], lastCosts: { 'uc-ga': 260 } })
   })
 
   it('treats a fresh install as having no data to protect', () => {

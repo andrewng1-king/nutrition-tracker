@@ -24,14 +24,14 @@ export const LIFT_GROUP_LABELS: Record<LiftGroup, string> = {
 }
 
 export const GROUP_COLOR: Record<LiftGroup, string> = {
-  chest: 'var(--kcal)',
-  back: 'var(--protein)',
-  shoulder: 'var(--sugar)',
+  chest: 'var(--orange)',
+  back: 'var(--blue)',
+  shoulder: 'var(--purple)',
   biceps: 'var(--m-biceps)',
   triceps: 'var(--m-triceps)',
   forearm: 'var(--m-forearm)',
-  legs: 'var(--carb)',
-  abs: 'var(--fat)',
+  legs: 'var(--green)',
+  abs: 'var(--amber)',
 }
 
 /**

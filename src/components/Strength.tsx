@@ -203,9 +203,9 @@ function VolumeCard({ mode }: { mode: LiftMode }) {
       )}
 
       {view === 'group' && (activeFocus || chart !== 'compare') && (
-        <div className="spend-legend">
+        <div className="legend">
           {activeFocus && (
-            <button className="spend-tag" onClick={() => setFocus(null)}>
+            <button className="legend-tag" onClick={() => setFocus(null)}>
               ‹ Tất cả nhóm
             </button>
           )}
@@ -222,14 +222,14 @@ function VolumeCard({ mode }: { mode: LiftMode }) {
               return s.group ? (
                 <button
                   key={s.key}
-                  className="spend-tag"
+                  className="legend-tag"
                   onClick={() => setFocus(s.group!)}
                   aria-label={`Xem riêng ${s.label}, chiếm ${n(share)}% volume`}
                 >
                   {body}
                 </button>
               ) : (
-                <span key={s.key} className="spend-tag">
+                <span key={s.key} className="legend-tag">
                   {body}
                 </span>
               )
@@ -273,7 +273,7 @@ function Bars({
         <Fragment key={b.key}>
           {i === firstCurrent && i > 0 && <span className="vol-split" aria-hidden="true" />}
           <div className="vol-col" data-ghost={b.ghost || undefined}>
-            <span className="week-val">{totalOf(b) > 0 ? volumeShort(totalOf(b)) : ''}</span>
+            <span className="bar-val">{totalOf(b) > 0 ? volumeShort(totalOf(b)) : ''}</span>
             <div className="vol-bar">
               {series.map((s) =>
                 s.value(b) > 0 ? (
@@ -284,7 +284,7 @@ function Bars({
                 ) : null,
               )}
             </div>
-            <span className="week-day">{b.label}</span>
+            <span className="bar-day">{b.label}</span>
           </div>
         </Fragment>
       ))}

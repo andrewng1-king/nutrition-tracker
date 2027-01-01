@@ -23,7 +23,7 @@ import {
   summarize,
   topSet,
 } from './lift'
-import { DEFAULT_SETTINGS } from './macros'
+import { DEFAULT_SETTINGS } from './dayTypes'
 import type { AppData, DayLog, Exercise, LiftEntry } from './types'
 
 const dbRow: Exercise = {

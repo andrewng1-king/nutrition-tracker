@@ -1,20 +1,16 @@
 import { SEED_EXERCISES } from '../data/exercises'
-import { SEED_FOODS } from '../data/foods'
-import { DEFAULT_SETTINGS, dateKey, dayTypesFor } from './macros'
+import { dateKey } from './dates'
+import { DEFAULT_SETTINGS, dayTypesFor } from './dayTypes'
 import { normalizeExercise } from './muscles'
 import type {
   AppData,
   DayLog,
-  Entry,
   Exercise,
   DayType,
-  Food,
   LiftEntry,
   LiftMode,
   LiftSet,
-  MealSlot,
   PlanItem,
-  Template,
   WalkLog,
   WorkoutTemplate,
 } from './types'
@@ -26,15 +22,16 @@ function emptyData(): AppData {
   return {
     version: VERSION,
     settings: { ...DEFAULT_SETTINGS },
-    customFoods: [],
     customExercises: [],
     days: {},
-    templates: [],
     workoutTemplates: [],
+    restSec: {},
+    // dữ liệu ăn uống bản cũ, xem `LegacyFoodData`
+    customFoods: [],
+    templates: [],
     lastAmounts: {},
     lastCosts: {},
     recent: {},
-    restSec: {},
   }
 }
 
@@ -101,38 +98,6 @@ function update(fn: (d: AppData) => AppData) {
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
 
-// ---------------- foods ----------------
-
-export function allFoods(d: AppData = data): Food[] {
-  const overridden = new Set(d.customFoods.map((f) => f.id))
-  return [...SEED_FOODS.filter((f) => !overridden.has(f.id)), ...d.customFoods]
-}
-
-export function foodMap(d: AppData = data): Map<string, Food> {
-  return new Map(allFoods(d).map((f) => [f.id, f]))
-}
-
-export function saveFood(food: Omit<Food, 'id' | 'custom'> & { id?: string }) {
-  const id = food.id ?? `custom-${uid()}`
-  update((d) => ({
-    ...d,
-    customFoods: [
-      ...d.customFoods.filter((f) => f.id !== id),
-      { ...food, id, custom: true } as Food,
-    ],
-  }))
-  return id
-}
-
-export function deleteFood(id: string) {
-  update((d) => ({ ...d, customFoods: d.customFoods.filter((f) => f.id !== id) }))
-}
-
-/** true nếu id thuộc seed và đang bị custom food ghi đè — cho phép "khôi phục gốc" */
-export function isOverriddenSeed(id: string, d: AppData = data): boolean {
-  return SEED_FOODS.some((f) => f.id === id) && d.customFoods.some((f) => f.id === id)
-}
-
 // ---------------- exercises ----------------
 
 const SEED_BY_ID = new Map(SEED_EXERCISES.map((e) => [e.id, e]))
@@ -179,7 +144,7 @@ export function isOverriddenSeedExercise(id: string, d: AppData = data): boolean
   )
 }
 
-// ---------------- days & entries ----------------
+// ---------------- days ----------------
 
 export function getDay(date: string, d: AppData = data): DayLog {
   return d.days[date] ?? { date, entries: [] }
@@ -188,56 +153,6 @@ export function getDay(date: string, d: AppData = data): DayLog {
 function withDay(d: AppData, date: string, fn: (day: DayLog) => DayLog): AppData {
   const day = d.days[date] ?? { date, entries: [] }
   return { ...d, days: { ...d.days, [date]: fn(day) } }
-}
-
-export function addEntry(
-  date: string,
-  input: {
-    foodId: string
-    amount: number
-    meal: MealSlot
-    oilTsp?: number
-    cheat?: boolean
-    cost?: number
-  },
-) {
-  const entry: Entry = { id: uid(), ts: Date.now(), ...input }
-  update((d) => {
-    const next = withDay(d, date, (day) => ({ ...day, entries: [...day.entries, entry] }))
-    const lastCosts = { ...next.lastCosts }
-    // lưu đơn giá theo 1 đơn vị amount để lần sau nhân lại đúng cho khẩu phần khác
-    if (input.cost !== undefined && input.cost > 0 && input.amount > 0) {
-      lastCosts[input.foodId] = input.cost / input.amount
-    }
-    return {
-      ...next,
-      lastAmounts: { ...next.lastAmounts, [input.foodId]: input.amount },
-      lastCosts,
-      recent: { ...next.recent, [input.foodId]: Date.now() },
-    }
-  })
-  return entry.id
-}
-
-/** Giá gợi ý cho `amount` đơn vị của món, dựa trên lần nhập gần nhất. */
-export function suggestedCost(foodId: string, amount: number, d: AppData = data): number {
-  const unit = d.lastCosts[foodId]
-  return unit ? Math.round((unit * amount) / 500) * 500 : 0
-}
-
-export function updateEntry(date: string, id: string, patch: Partial<Entry>) {
-  update((d) =>
-    withDay(d, date, (day) => ({
-      ...day,
-      entries: day.entries.map((e) => (e.id === id ? { ...e, ...patch } : e)),
-    })),
-  )
-}
-
-export function removeEntry(date: string, id: string) {
-  update((d) =>
-    withDay(d, date, (day) => ({ ...day, entries: day.entries.filter((e) => e.id !== id) })),
-  )
 }
 
 export function setDayField(date: string, patch: Partial<DayLog>) {
@@ -446,51 +361,6 @@ export function deleteWorkoutTemplate(id: string) {
   }))
 }
 
-// ---------------- templates ----------------
-
-export function saveTemplate(t: Omit<Template, 'id'> & { id?: string }) {
-  const id = t.id ?? uid()
-  update((d) => ({
-    ...d,
-    templates: [...d.templates.filter((x) => x.id !== id), { ...t, id }],
-  }))
-  return id
-}
-
-export function deleteTemplate(id: string) {
-  update((d) => ({ ...d, templates: d.templates.filter((t) => t.id !== id) }))
-}
-
-/** Log toàn bộ template vào một bữa — 1 tap (spec mục 3.4) */
-export function applyTemplate(date: string, templateId: string, meal: MealSlot) {
-  const t = data.templates.find((x) => x.id === templateId)
-  if (!t) return
-  const now = Date.now()
-  const entries: Entry[] = t.items.map((item, i) => ({
-    id: uid(),
-    ts: now + i,
-    foodId: item.foodId,
-    amount: item.amount,
-    meal,
-    oilTsp: item.oilTsp,
-  }))
-  update((d) => {
-    const next = withDay(d, date, (day) => ({ ...day, entries: [...day.entries, ...entries] }))
-    const recent = { ...next.recent }
-    const lastAmounts = { ...next.lastAmounts }
-    for (const item of t.items) {
-      recent[item.foodId] = now
-      lastAmounts[item.foodId] = item.amount
-    }
-    return { ...next, recent, lastAmounts }
-  })
-  // giá lấy theo lần nhập gần nhất của từng món
-  for (const entry of entries) {
-    const cost = suggestedCost(entry.foodId, entry.amount)
-    if (cost > 0) updateEntry(date, entry.id, { cost })
-  }
-}
-
 // ---------------- settings ----------------
 
 export function setSettings(patch: Partial<AppData['settings']>) {
@@ -521,7 +391,7 @@ export function downloadBackup() {
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `nutrition-backup-${dateKey()}.json`
+  a.download = `fitness-backup-${dateKey()}.json`
   a.click()
   URL.revokeObjectURL(url)
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS } from './macros'
+import { DEFAULT_SETTINGS } from './dayTypes'
 import type { AppData, Exercise, LiftEntry } from './types'
 import { mondayOf, pctChange, periodRange, periodTotals, volumeBuckets } from './volume'
 

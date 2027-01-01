@@ -4,7 +4,7 @@ import type { AppData, DayLog } from './types'
  * Phần logic thuần của đồng bộ — không đụng mạng, để test được.
  *
  * Mô hình: máy là nguồn chính (local-first). Mỗi ngày là một dòng trên Supabase,
- * phần còn lại (cài đặt, món tự thêm, bài tự thêm, mẫu) gộp thành một dòng
+ * phần còn lại (cài đặt, bài tự thêm, buổi mẫu) gộp thành một dòng
  * `app_state`. Xung đột giải theo từng ngày: bản sửa sau cùng thắng.
  */
 
@@ -14,14 +14,15 @@ type MetaKey = Exclude<keyof AppData, 'version' | 'days'>
 // khai ở đây — quên là trường đó âm thầm không bao giờ được đồng bộ.
 const META_FIELDS: Record<MetaKey, true> = {
   settings: true,
-  customFoods: true,
   customExercises: true,
-  templates: true,
   workoutTemplates: true,
+  restSec: true,
+  // dữ liệu ăn uống bản cũ — giữ nguyên khi ghi đè app_state, xem `LegacyFoodData`
+  customFoods: true,
+  templates: true,
   lastAmounts: true,
   lastCosts: true,
   recent: true,
-  restSec: true,
 }
 
 export const META_KEYS = Object.keys(META_FIELDS) as MetaKey[]
@@ -106,7 +107,7 @@ function unionById<T extends { id: string }>(remote: T[], local: T[]): T[] {
 /**
  * Lần đầu đăng nhập trên một máy đã có dữ liệu, và tài khoản cũng đã có dữ liệu,
  * người dùng chọn "Gộp": ngày trùng lấy bản tài khoản, ngày chỉ máy này có thì
- * giữ và đánh dấu để đẩy lên. Món/bài/mẫu gộp theo id, trùng id lấy bản tài khoản.
+ * giữ và đánh dấu để đẩy lên. Bài/mẫu gộp theo id, trùng id lấy bản tài khoản.
  */
 export function mergeFirstSync(
   local: AppData,

@@ -12,9 +12,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'Nutrition Tracker',
-        short_name: 'Dinh dưỡng',
-        description: 'Track dinh dưỡng hàng ngày cho mục tiêu recomp',
+        name: 'Fitness Tracker',
+        short_name: 'Fitness',
+        description: 'Theo dõi buổi tạ, calisthenic, chạy bộ và số đo cơ thể',
         lang: 'vi',
         theme_color: '#0a0c0a',
         background_color: '#0a0c0a',

@@ -5,7 +5,7 @@ export const DEFAULT_WALK = { minutes: 30, speedKmh: 5, inclinePct: 12 }
 
 /**
  * kcal NET của đi bộ dốc theo phương trình ACSM, bỏ phần 3,5 ml/kg/phút chuyển
- * hoá nghỉ — cơ thể đứng yên cũng đốt phần đó, và TDEE đã tính rồi.
+ * hoá nghỉ — cơ thể đứng yên cũng đốt phần đó.
  * - đi bộ: VO2 = 0,1·v + 1,8·v·dốc
  * - chạy (từ 8 km/h): VO2 = 0,2·v + 0,9·v·dốc
  * với v tính bằng m/phút, dốc là phân số. 1 lít O2 ≈ 5 kcal.

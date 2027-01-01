@@ -8,8 +8,6 @@ import {
   parseTrackFile,
   runBurnKcal,
 } from './run'
-import { DEFAULT_SETTINGS, computeTargets } from './macros'
-import { statusLevel } from './status'
 
 describe('runBurnKcal', () => {
   it('scales with distance and bodyweight', () => {
@@ -87,65 +85,5 @@ describe('parseTrackFile', () => {
 
   it('rejects a file that is not XML at all', () => {
     expect(() => parseTrackFile('just some text')).toThrow()
-  })
-})
-
-describe('computeTargets with a real run', () => {
-  // Ngày tập tạ không chạy — mốc so sánh cho phần calo mà buổi chạy cộng thêm.
-  const base = computeTargets(DEFAULT_SETTINGS, { runDay: false, liftDay: true })
-
-  it('uses the actual burn instead of the default extra', () => {
-    const t = computeTargets(DEFAULT_SETTINGS, {
-      runDay: true,
-      liftDay: true,
-      runBurnKcal: 618,
-    })
-    expect(t.kcalMax).toBe(base.kcalMax + 618)
-    // Carb làm tròn trên TỔNG phần cộng thêm, không cộng từng khoản rồi làm
-    // tròn riêng, nên so với mốc có thể lệch 1g.
-    expect(Math.abs(t.carb - base.carb - 618 / 4)).toBeLessThanOrEqual(1)
-    expect(t.protein).toBe(140)
-  })
-
-  it('clamps an implausible burn so one typo cannot double the target', () => {
-    const t = computeTargets(DEFAULT_SETTINGS, {
-      runDay: true,
-      liftDay: true,
-      runBurnKcal: 99999,
-    })
-    expect(t.kcalMax).toBe(base.kcalMax + 900)
-  })
-
-  it('ignores the burn entirely on a non-run day', () => {
-    const t = computeTargets(DEFAULT_SETTINGS, {
-      runDay: false,
-      liftDay: true,
-      runBurnKcal: 618,
-    })
-    expect(t.kcalMax).toBe(base.kcalMax)
-  })
-})
-
-describe('statusLevel', () => {
-  it('runs red → orange → yellow → green as a target fills up', () => {
-    expect(statusLevel(20, 140)).toBe(1)
-    expect(statusLevel(70, 140)).toBe(2)
-    expect(statusLevel(110, 140)).toBe(3)
-    expect(statusLevel(140, 140)).toBe(4)
-  })
-
-  it('turns a ceiling red once it is breached, yellow only when very close', () => {
-    expect(statusLevel(31, 30, { ceiling: true })).toBe(1)
-    expect(statusLevel(29, 30, { ceiling: true })).toBe(3)
-    expect(statusLevel(24, 30, { ceiling: true })).toBe(4)
-    expect(statusLevel(5, 30, { ceiling: true })).toBe(4)
-  })
-
-  it('grades fat against its floor as well as its ceiling', () => {
-    expect(statusLevel(70, 65, { ceiling: true, floor: 50 })).toBe(1) // vượt trần
-    expect(statusLevel(10, 65, { ceiling: true, floor: 50 })).toBe(1) // hụt sâu
-    expect(statusLevel(30, 65, { ceiling: true, floor: 50 })).toBe(2)
-    expect(statusLevel(45, 65, { ceiling: true, floor: 50 })).toBe(3)
-    expect(statusLevel(58, 65, { ceiling: true, floor: 50 })).toBe(4)
   })
 })

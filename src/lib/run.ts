@@ -2,8 +2,7 @@ import type { RunLog } from './types'
 
 /**
  * Chạy bộ đốt xấp xỉ 1.03 kcal cho mỗi kg cân nặng mỗi km, gần như không phụ
- * thuộc pace. Đây là NET (đã trừ chuyển hoá cơ bản) nên cộng thẳng vào ngân sách
- * trong ngày được.
+ * thuộc pace. Đây là NET — đã trừ chuyển hoá cơ bản.
  */
 export function runBurnKcal(distanceKm: number, weightKg: number): number {
   return Math.round(distanceKm * weightKg * 1.03)

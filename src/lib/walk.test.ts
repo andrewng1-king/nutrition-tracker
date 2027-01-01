@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { computeAdjust, DEFAULT_SETTINGS, WALK_KCAL_CAP } from './macros'
 import type { AppData, DayLog } from './types'
 import { lastWalk, walkBurnKcal, walkLabel } from './walk'
 
@@ -25,23 +24,6 @@ describe('walkBurnKcal', () => {
   it('returns 0 for empty input', () => {
     expect(walkBurnKcal(0, 5, 12, 60)).toBe(0)
     expect(walkBurnKcal(30, 0, 12, 60)).toBe(0)
-  })
-})
-
-describe('computeAdjust with a walk', () => {
-  const base = { runDay: false, liftDay: true }
-
-  it('adds the walk on top of the gym share', () => {
-    const without = computeAdjust(DEFAULT_SETTINGS, base)
-    const withWalk = computeAdjust(DEFAULT_SETTINGS, { ...base, walkBurnKcal: 237 })
-    expect(withWalk.walk).toBe(237)
-    expect(withWalk.total).toBe(without.total + 237)
-  })
-
-  it('caps a typo', () => {
-    expect(computeAdjust(DEFAULT_SETTINGS, { ...base, walkBurnKcal: 5000 }).walk).toBe(
-      WALK_KCAL_CAP,
-    )
   })
 })
 

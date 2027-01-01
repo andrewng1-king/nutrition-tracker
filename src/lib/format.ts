@@ -1,25 +1,6 @@
-import { dateKey, parseDateKey } from './macros'
-import type { MealSlot } from './types'
-
-export const MEAL_LABELS: Record<MealSlot, string> = {
-  sang: 'Sáng',
-  trua: 'Trưa',
-  toi: 'Tối',
-  snack: 'Snack',
-}
-
-export const MEAL_ORDER: MealSlot[] = ['sang', 'trua', 'toi', 'snack']
+import { dateKey, parseDateKey } from './dates'
 
 const WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']
-
-/** Bữa mặc định theo giờ — bớt 1 tap khi log lúc đang ăn. */
-export function guessMeal(d: Date = new Date()): MealSlot {
-  const h = d.getHours()
-  if (h < 10) return 'sang'
-  if (h < 15) return 'trua'
-  if (h < 21) return 'toi'
-  return 'snack'
-}
 
 /** Bỏ số 0 thừa: 46.5 -> "46,5", 46.0 -> "46" */
 export function n(value: number, digits = 0): string {
@@ -27,24 +8,7 @@ export function n(value: number, digits = 0): string {
   return r.toLocaleString('vi-VN', { maximumFractionDigits: digits })
 }
 
-/** 45000 -> "45.000 ₫". Tiền ăn hàng ngày nên không hiện số lẻ. */
-export function vnd(value: number): string {
-  return `${Math.round(value).toLocaleString('vi-VN')} ₫`
-}
-
-/** 45000 -> "45k", 1250000 -> "1,25tr" — cho chỗ chật như nhãn biểu đồ. */
-export function vndShort(value: number): string {
-  const v = Math.round(value)
-  if (v >= 1_000_000) return `${n(v / 1_000_000, 2)}tr`
-  if (v >= 1000) return `${n(v / 1000)}k`
-  return String(v)
-}
-
-export function amountLabel(amount: number, unit: string): string {
-  return unit === 'g' ? `${n(amount)}g` : `${n(amount, 2)} ${unit}`
-}
-
-/** Bỏ dấu để gõ "uc ga" vẫn ra "Ức gà" — không ai bật bộ gõ khi đang ăn. */
+/** Bỏ dấu để gõ "day nguc" vẫn ra "Đẩy ngực" — không ai bật bộ gõ giữa hiệp tập. */
 export function norm(s: string): string {
   return s
     .toLowerCase()
@@ -54,7 +18,7 @@ export function norm(s: string): string {
 }
 
 /**
- * Khớp theo từng từ, không cần liền nhau: "trung luoc" vẫn ra "Trứng gà luộc".
+ * Khớp theo từng từ, không cần liền nhau: "day ngang" vẫn ra "Đẩy ngực ngang".
  * Query rỗng -> khớp tất cả.
  */
 export function matchName(name: string, query: string): boolean {

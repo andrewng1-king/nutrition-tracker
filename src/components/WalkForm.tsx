@@ -50,7 +50,7 @@ export function WalkForm({ date, onDone }: { date: string; onDone: () => void })
           </span>
         </div>
         <p className="dim" style={{ margin: '8px 0 0' }}>
-          Cộng vào target calo của ngày. Đã trừ phần cơ thể tự đốt lúc đứng yên, tính theo{' '}
+          Đã trừ phần cơ thể tự đốt lúc đứng yên, tính theo{' '}
           {n(data.settings.weightKg)} kg.
         </p>
       </div>
