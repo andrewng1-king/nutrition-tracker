@@ -3,10 +3,13 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import './index.css'
 import { applyAppIcon, readAppIcon } from './lib/appIcon'
+import { finishLogin } from './lib/spotify'
 import { initSync } from './lib/sync'
 
 initSync()
 applyAppIcon(readAppIcon())
+// Vừa từ trang đồng ý của Spotify về thì mở lại đúng Cài đặt, nơi đã bấm kết nối.
+const fromSpotify = finishLogin()
 
 /**
  * `registerType: 'autoUpdate'` cho service worker mới giành quyền ngay, nhưng lần
@@ -27,6 +30,6 @@ if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <App openSettings={fromSpotify} />
   </StrictMode>,
 )

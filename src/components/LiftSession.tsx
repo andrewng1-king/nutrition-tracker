@@ -179,14 +179,17 @@ export function LiftSession({
         footer={restBar}
         tone={mode}
         action={
-          canSwap && (
-            <button
-              className="sb-btn small"
-              onClick={() => setView({ kind: 'swap', exerciseId: ex.id })}
-            >
-              Đổi bài
-            </button>
-          )
+          <>
+            {canSwap && (
+              <button
+                className="sb-btn small"
+                onClick={() => setView({ kind: 'swap', exerciseId: ex.id })}
+              >
+                Đổi bài
+              </button>
+            )}
+            <PlaylistButton playlist={data.settings.playlist} />
+          </>
         }
       >
         <SetEditor

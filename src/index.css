@@ -1089,6 +1089,14 @@ a.sb-btn {
   font-weight: 600;
 }
 
+.popup a.btn {
+  text-decoration: none;
+}
+
+.popup a.btn:not(.primary) {
+  color: #ffffff;
+}
+
 .page[data-tone] .btn.primary,
 .popup .btn.primary,
 .sheet .btn.primary {
@@ -2671,6 +2679,31 @@ a.sb-btn {
   inset: -3px 0;
 }
 
+.sb-btn.music-btn {
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.music-btn[aria-busy='true'] svg {
+  animation: music-wait 0.8s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-btn[aria-busy='true'] svg {
+    animation: none;
+  }
+}
+
+@keyframes music-wait {
+  to {
+    opacity: 0.35;
+  }
+}
+
 /* % thay đổi: xanh khi tăng, vàng khi giảm, trắng khi đứng yên */
 .delta {
   font-weight: 700;
@@ -3624,6 +3657,30 @@ a.sb-btn {
 /* Trong trang, dòng chữ dưới con số có hàng ô chọn nối ngay bên dưới */
 .page[data-board] .page-body .sb-note:has(+ .sb-week) {
   margin-bottom: 16px;
+}
+
+.set-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--quiet);
+}
+
+.set-steps a {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+.set-steps code {
+  display: block;
+  margin: 8px 0;
+  font-size: 14px;
+  color: #ffffff;
+  overflow-wrap: anywhere;
 }
 
 .set-weight {
