@@ -76,6 +76,14 @@ function readLifts<T extends { exerciseId: string; sets: LiftSet[] }>(v: unknown
   })
 }
 
+/** Ghi chú: chỉ giữ chữ. Lạc vào thứ khác mà đem vẽ ra là sập màn hình. */
+function readNotes(v: unknown, path: string): Record<string, string> {
+  const notes = obj(v, path)
+  const entries = Object.entries(notes)
+  const good = entries.filter(([, t]) => typeof t === 'string')
+  return (good.length === entries.length ? notes : Object.fromEntries(good)) as Record<string, string>
+}
+
 function readDay(v: unknown, date: string): DayLog {
   const path = `ngày ${date}`
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || dateKey(parseDateKey(date)) !== date) fail(path)
@@ -103,6 +111,8 @@ function readDay(v: unknown, date: string): DayLog {
         burnKcal: amount(walk.burnKcal),
       })
     }),
+    liftNotes: optional(day.liftNotes, (x) => readNotes(x, `${path}, liftNotes`)),
+    exNotes: optional(day.exNotes, (x) => readNotes(x, `${path}, exNotes`)),
     weightKg: isPositive(day.weightKg) ? day.weightKg : undefined,
     waistCm: isPositive(day.waistCm) ? day.waistCm : undefined,
   })

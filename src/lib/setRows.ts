@@ -44,17 +44,22 @@ export function pendingIndexes(rows: DraftRow[], bodyweight: boolean): number[] 
   return rows.flatMap((r, i) => (!r.done && isValidSet(rowToSet(r), bodyweight) ? [i] : []))
 }
 
+/**
+ * Set người dùng thật sự đụng tới: tự thêm, tự gõ hay bấm ±. Số app điền sẵn từ lần
+ * trước, và số chép theo set bên trên, không nói lên là đã tập.
+ */
+const isMine = (r: DraftRow) => Boolean(r.mine || r.kgSet || r.repsSet)
+
 /** Một bài còn bản nháp trong buổi. */
 export interface OpenDraft {
   ex: Exercise
   draft: LiftDraft
   /** số set đã tick */
   done: number
-  /**
-   * Set điền đủ mà chưa tick. Không chắc là đã tập: mở bài ra app điền sẵn số lần
-   * trước, bấm ± một cái là cả loạt set điền sẵn đó vào nháp.
-   */
+  /** set tự nhập mà chưa tick — phải hỏi lại lúc hoàn thành */
   pending: LiftSet[]
+  /** nguyên bản nháp, với các set `pending` đã tick */
+  kept: DraftRow[]
 }
 
 /** Các bài còn nháp trong buổi, bài mở trước đứng trước. */
@@ -68,19 +73,21 @@ export function openDrafts(
     const ex = exById.get(draft.exerciseId)
     if (!ex || draft.date !== date || ex.mode !== mode) return []
     const body = isBodyweight(ex)
+    const pending = pendingIndexes(draft.rows, body).filter((i) => isMine(draft.rows[i]))
     return {
       ex,
       draft,
       done: doneSets(draft.rows, body).length,
-      pending: pendingIndexes(draft.rows, body).map((i) => rowToSet(draft.rows[i])),
+      pending: pending.map((i) => rowToSet(draft.rows[i])),
+      kept: tickRows(draft.rows, pending),
     }
   })
 }
 
-/** Tick hết các set đã điền đủ. */
-export function tickPending(rows: DraftRow[], bodyweight: boolean): DraftRow[] {
-  const pending = new Set(pendingIndexes(rows, bodyweight))
-  return rows.map((r, i) => (pending.has(i) ? { ...r, done: true } : r))
+/** Tick các dòng ở vị trí `indexes`. */
+export function tickRows(rows: DraftRow[], indexes: number[]): DraftRow[] {
+  const pick = new Set(indexes)
+  return rows.map((r, i) => (pick.has(i) ? { ...r, done: true } : r))
 }
 
 /**
@@ -88,6 +95,9 @@ export function tickPending(rows: DraftRow[], bodyweight: boolean): DraftRow[] {
  * set sau thường giữ nguyên mức tạ, sửa set 1 là xong cả buổi. Dừng ở set đầu
  * tiên đã tick hoặc đã được sửa tay ô đó: set ấy là số thật / số người dùng
  * cố ý đặt, và các set dưới nó đi theo nó chứ không theo set `i` nữa.
+ *
+ * Chép vào ô đang trống (bài chưa tập bao giờ) thì set đó cũng là số người dùng nhập,
+ * không phải số app điền sẵn.
  */
 export function editRowField(
   rows: DraftRow[],
@@ -100,7 +110,8 @@ export function editRowField(
   next[i] = { ...next[i], [field]: value, [flag]: true }
   for (let j = i + 1; j < next.length; j++) {
     if (next[j].done || next[j][flag]) break
-    next[j] = { ...next[j], [field]: value }
+    const blank = next[j][field].trim() === ''
+    next[j] = { ...next[j], [field]: value, ...(blank && { mine: true }) }
   }
   return next
 }
@@ -132,13 +143,13 @@ export function moveRow<T>(rows: T[], from: number, to: number): T[] {
  * Dòng mở ra lúc vào bảng nhập set, theo thứ tự ưu tiên:
  * 1. set đã log hôm đó (đã tick), nối thêm phần kế hoạch chưa làm;
  * 2. kế hoạch của ngày (chưa tick);
- * 3. set của lần tập trước (chưa tick) — nhìn là biết mục tiêu;
+ * 3. mục tiêu tính từ lần tập trước (chưa tick);
  * 4. ba dòng trống cho bài mới tinh.
  */
 export function initialRows(
   logged: LiftSet[],
   planned: LiftSet[],
-  last: LiftSet[],
+  target: LiftSet[],
 ): DraftRow[] {
   if (logged.length > 0 || planned.length > 0) {
     const count = Math.max(logged.length, planned.length)
@@ -146,6 +157,6 @@ export function initialRows(
       i < logged.length ? rowFromSet(logged[i], true) : rowFromSet(planned[i], false),
     )
   }
-  if (last.length > 0) return last.map((s) => rowFromSet(s, false))
+  if (target.length > 0) return target.map((s) => rowFromSet(s, false))
   return [BLANK_ROW, BLANK_ROW, BLANK_ROW]
 }

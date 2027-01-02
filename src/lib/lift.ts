@@ -1,4 +1,5 @@
 import { dateKey } from './dates'
+import { shiftDate } from './format'
 import { sessionGroups } from './muscles'
 import type {
   AppData,
@@ -487,4 +488,81 @@ export function lastChange(
   const [prev, last] = history.slice(-2)
   const pct = (before: number, after: number) => (before > 0 ? ((after - before) / before) * 100 : 0)
   return { e1rm: pct(prev.e1rm, last.e1rm), volume: pct(prev.volume, last.volume) }
+}
+
+// ---------------- bài đang chững ----------------
+
+/** Chừng này buổi liền không vượt mức tốt nhất thì coi là chững. */
+export const STALL_SESSIONS = 3
+/** Chỉ so trong 90 ngày: nghỉ dài rồi tập lại từ mức thấp không phải là chững. */
+const STALL_WINDOW_DAYS = 90
+/** Bỏ bài quá 4 tuần thì thôi, không nhắc nữa. */
+const STALL_ACTIVE_DAYS = 28
+
+export interface Stall {
+  ex: Exercise
+  /** số buổi đã tập kể từ buổi tốt nhất */
+  sessions: number
+  /** buổi tốt nhất và set nặng nhất (theo 1RM) của buổi đó: mức đang phải vượt */
+  best: LiftPoint
+  set: LiftSet
+}
+
+/**
+ * Các bài tập đều mà 1RM ước tính không nhích lên, tính tới hết ngày `end`, chững lâu
+ * nhất trước. Bài thể trọng cũng đo bằng 1RM: cùng một cân nặng thì thêm rep là tăng.
+ */
+export function stalledLifts(
+  data: AppData,
+  exercises: Exercise[],
+  end: string,
+  bodyKg = 0,
+): Stall[] {
+  const from = shiftDate(end, -STALL_WINDOW_DAYS)
+  const active = shiftDate(end, -STALL_ACTIVE_DAYS)
+  return exercises
+    .flatMap((ex) => {
+      const points = exerciseHistory(data, ex, end, bodyKg).filter((p) => p.date >= from)
+      if (points.length <= STALL_SESSIONS || points[points.length - 1].date < active) return []
+      let top = 0
+      points.forEach((p, i) => {
+        if (p.e1rm > points[top].e1rm + 1e-9) top = i
+      })
+      const sessions = points.length - 1 - top
+      if (sessions < STALL_SESSIONS) return []
+      const best = points[top]
+      const set = best.entry.sets.reduce((a, b) =>
+        e1rm(ex, b, bodyKg) > e1rm(ex, a, bodyKg) ? b : a,
+      )
+      return [{ ex, sessions, best, set }]
+    })
+    .sort((a, b) => b.sessions - a.sessions || a.ex.name.localeCompare(b.ex.name, 'en'))
+}
+
+// ---------------- đổi bài giữa buổi ----------------
+
+/**
+ * Các bài thay được cho `ex`: cùng nhóm cơ, chưa có trong buổi. Trùng nhiều phần cơ
+ * đứng trước, rồi tới bài đã từng tập gần đây nhất.
+ */
+export function swapOptions(
+  data: AppData,
+  ex: Exercise,
+  exercises: Exercise[],
+  taken: ReadonlySet<string>,
+  date: string,
+): Exercise[] {
+  const subs = ex.subs ?? []
+  return exercises
+    .filter((x) => x.group === ex.group && x.id !== ex.id && !taken.has(x.id))
+    .map((x) => ({
+      x,
+      shared: (x.subs ?? []).filter((s) => subs.includes(s)).length,
+      last: lastSetsFor(data, x.id, date)?.date ?? '',
+    }))
+    .sort(
+      (a, b) =>
+        b.shared - a.shared || b.last.localeCompare(a.last) || a.x.name.localeCompare(b.x.name, 'en'),
+    )
+    .map(({ x }) => x)
 }

@@ -370,6 +370,8 @@ export function clearWorkout(date: string, exerciseIds: string[], mode?: LiftMod
         lifts: lifts.length > 0 ? lifts : undefined,
         plan: plan.length > 0 ? plan : undefined,
         liftDone: mode ? withoutMode(day.liftDone, mode) : day.liftDone,
+        liftNotes: mode ? withNote(day.liftNotes, mode, '') : day.liftNotes,
+        exNotes: exerciseIds.reduce((notes, id) => withNote(notes, id, ''), day.exNotes),
       }
     }),
   )
@@ -392,6 +394,30 @@ export function setLiftDone(date: string, mode: LiftMode, done: boolean) {
       }
     }),
   )
+}
+
+// ---------------- ghi chú ----------------
+
+/** Ghi chú trống thì bỏ hẳn khoá, không còn ghi chú nào thì bỏ luôn trường. */
+function withNote(
+  notes: Record<string, string> | undefined,
+  key: string,
+  text: string,
+): Record<string, string> | undefined {
+  const { [key]: _old, ...rest } = notes ?? {}
+  const clean = text.trim()
+  const next = clean ? { ...rest, [key]: clean } : rest
+  return Object.keys(next).length > 0 ? next : undefined
+}
+
+/** Ghi chú của cả buổi; chuỗi rỗng = xoá. */
+export function setWorkoutNote(date: string, mode: LiftMode, text: string) {
+  setDayField(date, { liftNotes: withNote(getDay(date).liftNotes, mode, text) })
+}
+
+/** Ghi chú của một bài trong buổi; chuỗi rỗng = xoá. */
+export function setExerciseNote(date: string, exerciseId: string, text: string) {
+  setDayField(date, { exNotes: withNote(getDay(date).exNotes, exerciseId, text) })
 }
 
 /** Ghi buổi đi bộ dốc của ngày; `undefined` = xoá. */
@@ -417,6 +443,34 @@ export function addToPlan(date: string, items: PlanItem[]) {
       const have = new Set(plan.map((p) => p.exerciseId))
       const fresh = items.filter((p) => !have.has(p.exerciseId))
       return { ...day, plan: [...plan, ...fresh] }
+    }),
+  )
+}
+
+/**
+ * Đổi bài giữa buổi (máy có người dùng): bài mới vào đúng chỗ của bài cũ. Bài cũ đã
+ * tick set nào thì giữ các set đó, phần chưa tập rời kế hoạch.
+ */
+export function swapExercise(date: string, from: string, to: PlanItem) {
+  update((d) =>
+    withDay(d, date, (day) => {
+      const plan = (day.plan ?? []).filter((p) => p.exerciseId !== to.exerciseId)
+      const done = (day.lifts ?? []).find((e) => e.exerciseId === from)?.sets.length ?? 0
+      const at = plan.findIndex((p) => p.exerciseId === from)
+      const next =
+        at < 0
+          ? [...plan, to]
+          : [
+              ...plan.slice(0, at),
+              ...(done > 0 ? [{ ...plan[at], sets: plan[at].sets.slice(0, done) }] : []),
+              to,
+              ...plan.slice(at + 1),
+            ]
+      return {
+        ...day,
+        plan: next,
+        exNotes: done > 0 ? day.exNotes : withNote(day.exNotes, from, ''),
+      }
     }),
   )
 }

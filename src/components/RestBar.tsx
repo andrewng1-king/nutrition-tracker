@@ -15,10 +15,8 @@ const LINGER_MS = 12_000
 
 /**
  * Thanh nghỉ giữa set, dính đáy trang buổi tập. Tự chạy lúc tick một set; −/+
- * chỉnh lượt đang chạy và nhớ luôn cho bài đó.
- *
- * Web không báo được khi màn hình đã khoá, nhất là trên iPhone — nên trong lúc
- * đếm thì giữ màn hình sáng (Wake Lock) để liếc là thấy.
+ * chỉnh lượt đang chạy và nhớ luôn cho bài đó. Màn hình được giữ sáng suốt buổi tập, xem
+ * `useWakeLock` ở LiftSession.
  */
 export function RestBar() {
   const rest = useRest()
@@ -49,8 +47,6 @@ export function RestBar() {
     const t = setTimeout(clearRest, Math.max(0, rest.endAt + LINGER_MS - Date.now()))
     return () => clearTimeout(t)
   }, [rest, done])
-
-  useWakeLock(Boolean(rest) && !done)
 
   if (!rest) return null
 
@@ -89,41 +85,4 @@ export function RestBar() {
       </span>
     </div>
   )
-}
-
-interface WakeLockSentinelLike {
-  release: () => Promise<void>
-}
-
-/** Giữ màn hình sáng khi `on`. Trình duyệt không hỗ trợ thì thôi, không báo lỗi. */
-function useWakeLock(on: boolean) {
-  useEffect(() => {
-    const wl = (navigator as unknown as {
-      wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> }
-    }).wakeLock
-    if (!on || !wl) return
-    let sentinel: WakeLockSentinelLike | null = null
-    let alive = true
-    const acquire = () => {
-      if (document.visibilityState !== 'visible') return
-      wl.request('screen')
-        .then((s) => {
-          if (!alive) {
-            void s.release().catch(() => {})
-            return
-          }
-          void sentinel?.release().catch(() => {})
-          sentinel = s
-        })
-        .catch(() => {})
-    }
-    acquire()
-    // khoá màn hình là mất wake lock — mở lại thì xin lại
-    document.addEventListener('visibilitychange', acquire)
-    return () => {
-      alive = false
-      document.removeEventListener('visibilitychange', acquire)
-      void sentinel?.release().catch(() => {})
-    }
-  }, [on])
 }
