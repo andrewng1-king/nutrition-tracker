@@ -189,6 +189,67 @@ describe('bài tủ và trạng thái đang phát', () => {
   })
 })
 
+describe('tiến độ và phát lại từ đầu', () => {
+  const at = (is_playing: boolean, progress_ms: number) => ({
+    body: {
+      ...player(is_playing),
+      progress_ms,
+      item: { name: 'file.mp3', is_local: true, duration_ms: 200_000 },
+    },
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('tự đếm giữa hai lần hỏi, không vượt độ dài bài, tạm dừng thì đứng yên', async () => {
+    const s = await connected()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(0)
+    localStorage.setItem(
+      TOKEN,
+      JSON.stringify({ clientId: CLIENT, access: 'A1', refresh: 'R1', expiresAt: 3600_000 }),
+    )
+    reply('GET /player', at(true, 60_000))
+    reply('PUT /player/pause', {})
+    await s.nowPlaying()
+    const pos = () => s.positionOf(s.spotifyStore.get().now!)
+    vi.setSystemTime(5_000)
+    expect(pos()).toBe(65_000)
+    vi.setSystemTime(900_000)
+    expect(pos()).toBe(200_000)
+    vi.setSystemTime(10_000)
+    await s.pauseMusic()
+    vi.setSystemTime(50_000)
+    expect(pos()).toBe(70_000)
+  })
+
+  it('đang phát thì tua về 0; đang tạm dừng thì tua rồi phát', async () => {
+    const s = await connected()
+    reply('GET /player', at(true, 60_000), at(false, 60_000))
+    reply('PUT /player/seek?position_ms=0', {})
+    reply('PUT /player/play', {})
+    await s.nowPlaying()
+    await s.restartSong(ID, true, 1)
+    expect(calls.slice(1)).toEqual(['PUT /player/seek?position_ms=0'])
+    expect(s.positionOf(s.spotifyStore.get().now!)).toBeLessThan(1000)
+    await s.nowPlaying()
+    await s.restartSong(ID, true, 1)
+    expect(calls.at(-1)).toBe('PUT /player/play')
+    expect(s.spotifyStore.get().now).toMatchObject({ playing: true, progressMs: 0 })
+  })
+
+  it('không tua được bài này thì phát lại playlist từ đầu', async () => {
+    const s = await connected()
+    reply('GET /player', at(true, 60_000))
+    reply('PUT /player/seek?position_ms=0', { status: 403, body: { error: { message: 'x' } } })
+    reply('GET /player/devices', { body: { devices: [device('Smartphone', true)] } })
+    reply('PUT /player/play?device_id=Smartphone', {})
+    await s.nowPlaying()
+    await s.restartSong(ID, true, 1)
+    expect(calls.at(-1)).toBe(
+      `PUT /player/play?device_id=Smartphone {"context_uri":"${URI}","position_ms":0}`,
+    )
+  })
+})
+
 describe('danh sách playlist', () => {
   const page = (n: number, next: string | null) => ({
     body: { items: [{ id: `p${n}`, name: `P${n}` }, null, { id: `q${n}`, name: ' ' }], next },

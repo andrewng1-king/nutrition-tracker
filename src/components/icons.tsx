@@ -261,6 +261,15 @@ export function IconSpotify({ className }: Props) {
   )
 }
 
+/** Đồng hồ quay ngược: phát lại từ đầu. */
+export function IconRestart({ className }: Props) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7.5V12l3.2 1.9" />
+    </svg>
+  )
+}
+
 export function IconPlay({ className }: Props) {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
