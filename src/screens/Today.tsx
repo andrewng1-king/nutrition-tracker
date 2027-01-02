@@ -1,9 +1,17 @@
 import { useMemo, useState } from 'react'
-import { IconArrowDown, IconCheck, IconChevron, IconEqual, IconTurbo } from '../components/icons'
+import {
+  IconArrowDown,
+  IconCheck,
+  IconChevron,
+  IconEqual,
+  IconShare,
+  IconTurbo,
+} from '../components/icons'
 import { LiftSession } from '../components/LiftSession'
 import { RunSheet } from '../components/RunSheet'
 import { ScoreFoot, Scoreboard, useTone, type Tone } from '../components/Scoreboard'
 import { SessionReview } from '../components/SessionReview'
+import { ShareStudio } from '../components/ShareStudio'
 import { SwitchSheet } from '../components/SwitchSheet'
 import { dateKey } from '../lib/dates'
 import { n, shortDate, weekday } from '../lib/format'
@@ -41,6 +49,7 @@ type Open =
   | { kind: 'run' }
   | { kind: 'session'; mode: LiftMode }
   | { kind: 'review'; mode: LiftMode }
+  | { kind: 'share'; focus: LiftMode | 'run' }
 
 interface BoardProps {
   data: AppData
@@ -120,6 +129,9 @@ export function Today({
       {opened?.kind === 'run' && <RunSheet date={date} onClose={close} />}
       {opened?.kind === 'session' && (
         <LiftSession date={date} mode={opened.mode} onClose={close} />
+      )}
+      {opened?.kind === 'share' && (
+        <ShareStudio date={date} focus={opened.focus} onClose={close} />
       )}
       {opened?.kind === 'review' && (
         <SessionReview
@@ -304,8 +316,9 @@ function LiftBoard({
       <ScoreFoot>
         {state === 'done' ? (
           <>
-            <button className="sb-btn main" onClick={() => open({ kind: 'review', mode })}>
-              Xem chi tiết
+            <ShareButton tone={mode} onClick={() => open({ kind: 'share', focus: mode })} />
+            <button className="sb-btn" onClick={() => open({ kind: 'review', mode })}>
+              Chi tiết
             </button>
             {!past && (
               <button className="sb-btn" onClick={() => open({ kind: 'switch', more: true })}>
@@ -327,6 +340,15 @@ function LiftBoard({
         )}
       </ScoreFoot>
     </>
+  )
+}
+
+function ShareButton({ tone, onClick }: { tone: Tone; onClick: () => void }) {
+  return (
+    <button className="sb-btn main share-open" data-tone={tone} onClick={onClick}>
+      <IconShare className="ico" />
+      Chia sẻ
+    </button>
   )
 }
 
@@ -428,9 +450,12 @@ function RunBoard({
 
       <ScoreFoot>
         {done ? (
-          <button className="sb-btn main" onClick={() => open({ kind: 'run' })}>
-            Xem chi tiết
-          </button>
+          <>
+            <ShareButton tone={tone} onClick={() => open({ kind: 'share', focus: 'run' })} />
+            <button className="sb-btn" onClick={() => open({ kind: 'run' })}>
+              Chi tiết
+            </button>
+          </>
         ) : (
           <button className="sb-btn main" data-tone={tone} onClick={() => open({ kind: 'run' })}>
             Nhập buổi chạy

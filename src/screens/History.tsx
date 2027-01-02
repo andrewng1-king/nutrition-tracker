@@ -1,5 +1,7 @@
 import { useMemo, useState, type CSSProperties } from 'react'
+import { IconShare } from '../components/icons'
 import { BoardPick, ScoreNumber, useTone } from '../components/Scoreboard'
+import { ShareStudio } from '../components/ShareStudio'
 import { dateKey, parseDateKey } from '../lib/dates'
 import { dayLabel, lastNDays, n, weekday } from '../lib/format'
 import { calendarCells, historyDays, historyNote, type Act, type HistoryDay } from '../lib/history'
@@ -52,6 +54,7 @@ function headline(d: HistoryDay): [string, string] {
 export function History({ onOpenDay }: { onOpenDay: (date: string) => void }) {
   const data = useData()
   const [range, setRange] = useState<Range>('7')
+  const [sharing, setSharing] = useState(false)
   useTone('rest')
 
   const today = dateKey()
@@ -137,6 +140,13 @@ export function History({ onOpenDay }: { onOpenDay: (date: string) => void }) {
           </div>
         </dl>
 
+        {trained > 0 && (
+          <button className="btn full share-open" onClick={() => setSharing(true)}>
+            <IconShare className="ico" />
+            Chia sẻ lịch tập
+          </button>
+        )}
+
         <div className="log-head">
           <h2>Từng ngày</h2>
         </div>
@@ -169,6 +179,7 @@ export function History({ onOpenDay }: { onOpenDay: (date: string) => void }) {
           )
         })}
       </div>
+      {sharing && <ShareStudio date={today} focus="month" onClose={() => setSharing(false)} />}
     </div>
   )
 }
