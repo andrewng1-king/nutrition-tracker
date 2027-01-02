@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { DevTools } from '../components/DevTools'
+import { IconPicker } from '../components/IconPicker'
 import { Page } from '../components/Page'
 import { useData, useSync } from '../lib/hooks'
 import { usableItems } from '../lib/lift'
@@ -133,6 +134,8 @@ export function Settings({ onBack, onSeeded }: { onBack: () => void; onSeeded: (
           </div>
         )}
       </section>
+
+      <IconPicker />
 
       <SyncCard />
 
