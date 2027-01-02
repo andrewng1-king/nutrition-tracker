@@ -29,7 +29,11 @@ export function useTone(tone: Tone) {
 export function ScoreNumber({ value, unit }: { value: string; unit: string }) {
   const em = textWidth(value) + textWidth(unit) * UNIT + 0.1
   return (
-    <p className="sb-score" style={{ '--em': em } as CSSProperties}>
+    <p
+      className="sb-score"
+      data-comma={value.includes(',') || undefined}
+      style={{ '--em': em } as CSSProperties}
+    >
       {value}
       <span className="sb-unit">{unit}</span>
     </p>
@@ -101,6 +105,29 @@ export function Scoreboard({
         ))}
       </div>
     </section>
+  )
+}
+
+/** Hàng ô chọn khoảng thời gian ở đáy bảng điểm. */
+export function BoardPick<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string
+  options: [T, string][]
+  value: T
+  onChange: (v: T) => void
+}) {
+  return (
+    <div className="sb-week tb-periods" role="group" aria-label={label}>
+      {options.map(([key, text]) => (
+        <button key={key} aria-pressed={key === value} onClick={() => onChange(key)}>
+          {text}
+        </button>
+      ))}
+    </div>
   )
 }
 

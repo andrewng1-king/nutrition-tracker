@@ -92,6 +92,20 @@ Cùng kiểu bảng điểm với Hôm nay, mỗi loại một màu: gym, calist
 - **Các buổi đã tập / đã chạy** nằm dưới biểu đồ, bấm vào để xem lại.
 - Nút dưới cùng mở buổi hôm nay, **Các bài** mở danh sách bài.
 
+## Màn Lịch sử
+
+- **Con số to** là số ngày đã tập trong 7 hoặc 30 ngày gần nhất, so với đúng ngần ấy ngày trước đó.
+- **Lịch**: mỗi ngày một ô, tô theo loại tập (lime = gym, cam = calisthenic, xanh = chạy, xám nhạt =
+  chỉ đi bộ). Ngày tập hai loại thì chia đôi ô.
+- Bấm một ô hoặc một dòng để mở ngày đó ở màn Hôm nay.
+
+## Màn Cơ thể
+
+- **Con số to** là vòng eo lần đo gần nhất, chưa đo eo bao giờ thì là cân nặng.
+- **Số đo hôm nay**: số mờ là lần đo trước, bấm ± để chỉnh từ đó hoặc bấm vào số để gõ. Chỉ lưu khi
+  bấm **Lưu số đo**; ô còn mờ là chưa đo. Lưu cân nặng thì cân nặng trong **Cài đặt** đổi theo.
+- **Hai đường** vòng eo và cân nặng trong 30 hoặc 90 ngày, chạm vào để đọc từng lần đo.
+
 ## Xoá bài không tập nữa
 
 Tab **Bài tập → Các bài → Xoá bớt**, tick các bài rồi xoá; hoặc mở một bài và bấm **Xoá bài
