@@ -156,6 +156,15 @@ function Tiles({
     return () => document.removeEventListener('visibilitychange', onBack)
   }, [])
 
+  // Nhạc lên rồi, dù muộn hay do bấm trong Spotify, thì hộp thoại hết việc.
+  const asleepId = waiting?.id
+  const waitingIsOn = Boolean(
+    asleepId && now?.playing && isHere(now, phone) && isContext(now, asleepId),
+  )
+  useEffect(() => {
+    if (waitingIsOn) setProblem(null)
+  }, [waitingIsOn])
+
   const tile = (list: Playlist, big = false) => {
     const on = isOn(list.id)
     return (

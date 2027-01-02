@@ -112,7 +112,46 @@ describe('phát playlist', () => {
       problem: 'refused',
       message: 'User not registered',
     })
-    await expect(s.resumeMusic()).rejects.toMatchObject({ problem: 'offline' })
+    await expect(s.resumeMusic(true, 1)).rejects.toMatchObject({ problem: 'offline' })
+  })
+})
+
+describe('Spotify đang mở thì không báo ngủ', () => {
+  const phoneOn = { body: { devices: [device('Smartphone', true)] } }
+
+  it('vừa mở nên chưa có trong danh sách máy: đợi rồi phát', async () => {
+    const s = await connected()
+    reply('GET /player', {}, { body: player(true) })
+    reply('GET /player/devices', { body: { devices: [] } }, { body: { devices: [] } }, phoneOn)
+    reply('PUT /player/play?device_id=Smartphone', {})
+    expect(await s.playPlaylist(ID, true, fast)).toBe('started')
+  })
+
+  it('dừng đã lâu, "phát tiếp" bị 404: phát tiếp trên đúng máy này, không về đầu playlist', async () => {
+    const s = await connected()
+    reply('GET /player', { body: player(false) }, { body: player(true) })
+    reply('PUT /player/play', { status: 404, body: { error: { reason: 'NO_ACTIVE_DEVICE' } } })
+    reply('GET /player/devices', { body: { devices: [device('Computer', true), device('Smartphone')] } })
+    reply('PUT /player/play?device_id=Smartphone', {})
+    expect(await s.playPlaylist(ID, true, fast)).toBe('started')
+    expect(calls).toContain('PUT /player/play?device_id=Smartphone')
+  })
+
+  it('lệnh phát bị 404 một lần thì thử lại', async () => {
+    const s = await connected()
+    reply('GET /player', {}, { body: player(true) })
+    reply('GET /player/devices', phoneOn)
+    reply('PUT /player/play?device_id=Smartphone', { status: 404, body: {} }, {})
+    expect(await s.playPlaylist(ID, true, fast)).toBe('started')
+  })
+
+  it('báo "đang phát" chậm vài giây vẫn tính là đã phát', async () => {
+    const s = await connected()
+    const late = { body: player(false) }
+    reply('GET /player', {}, late, late, late, late, late, late, late, { body: player(true) })
+    reply('GET /player/devices', phoneOn)
+    reply('PUT /player/play?device_id=Smartphone', {})
+    expect(await s.playPlaylist(ID, true, fast)).toBe('started')
   })
 })
 

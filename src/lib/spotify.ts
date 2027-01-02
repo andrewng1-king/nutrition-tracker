@@ -393,8 +393,14 @@ export async function pauseMusic() {
   markPlaying(false)
 }
 
-export async function resumeMusic() {
-  await command('PUT', '/play')
+/** Dừng một lúc thì Spotify coi như không máy nào đang hoạt động: phải chỉ đích danh máy này. */
+export async function resumeMusic(phone: boolean, pollMs = POLL_MS) {
+  try {
+    await command('PUT', '/play')
+  } catch (e) {
+    if (!(e instanceof SpotifyError && e.problem === 'asleep')) throw e
+    await playHere(phone, undefined, pollMs)
+  }
   markPlaying(true)
 }
 
@@ -423,6 +429,31 @@ export const isContext = (now: NowPlaying | null, id: string) =>
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
+const POLL_MS = 600
+/** ~3 giây: Spotify vừa mở cần chừng đó mới có tên trong danh sách máy. */
+const DEVICE_TRIES = 6
+/** ~6 giây: lệnh đã nhận nhưng Spotify báo "đang phát" chậm hơn tiếng nhạc. */
+const CONFIRM_TRIES = 10
+
+/**
+ * Ra lệnh phát trên máy này; không có `body` là phát tiếp chỗ đang dừng. Spotify đang mở vẫn
+ * có lúc vắng trong danh sách máy, hoặc trả 404, nên thử lại rồi mới kết luận là nó ngủ.
+ */
+async function playHere(phone: boolean, body: unknown, pollMs: number) {
+  for (let i = 0; i < DEVICE_TRIES; i++) {
+    if (i) await sleep(pollMs)
+    const { devices = [] } = ((await call('GET', `${PLAYER}/devices`)) ?? {}) as { devices?: Device[] }
+    const device = pickDevice(devices, phone)
+    if (!device) continue
+    try {
+      return await command('PUT', `/play?device_id=${encodeURIComponent(device.id!)}`, body)
+    } catch (e) {
+      if (!(e instanceof SpotifyError && e.problem === 'asleep')) throw e
+    }
+  }
+  throw new SpotifyError('asleep')
+}
+
 /**
  * Phát playlist. 'already' = đúng playlist này đang phát rồi, không đụng vào. Đang tạm
  * dừng ở playlist này thì phát tiếp từ chỗ dừng chứ không quay về bài đầu.
@@ -434,27 +465,19 @@ const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
 export async function playPlaylist(
   id: string,
   phone: boolean,
-  { keepOther = false, repeat = false, pollMs = 600 } = {},
+  { keepOther = false, repeat = false, pollMs = POLL_MS } = {},
 ): Promise<'started' | 'already'> {
   const now = await nowPlaying()
   const here = isHere(now, phone)
   const same = here && isContext(now, id)
   if (here && now?.playing && (same || keepOther)) return 'already'
 
-  if (same) {
-    await resumeMusic()
-  } else {
-    const { devices = [] } = ((await call('GET', `${PLAYER}/devices`)) ?? {}) as { devices?: Device[] }
-    const device = pickDevice(devices, phone)
-    if (!device) throw new SpotifyError('asleep')
-    await command('PUT', `/play?device_id=${encodeURIComponent(device.id!)}`, {
-      context_uri: playlistUri(id),
-    })
-  }
+  if (same) await resumeMusic(phone, pollMs)
+  else await playHere(phone, { context_uri: playlistUri(id) }, pollMs)
 
   // iPhone đã cho Spotify ngủ thì lệnh vẫn có thể báo "nhận" mà không có tiếng: hỏi lại cho chắc.
   let playing = false
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < CONFIRM_TRIES; i++) {
     await sleep(pollMs)
     // mất mạng lúc hỏi lại thì coi như lệnh đã chạy
     const after = await nowPlaying().catch(() => 'unknown' as const)
