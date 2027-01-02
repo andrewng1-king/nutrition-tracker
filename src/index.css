@@ -3670,11 +3670,7 @@ a.sb-btn {
     ),
     repeating-radial-gradient(circle, rgba(0, 0, 0, 0.5) 0 1px, transparent 1px 4px),
     url('./assets/music/glass-record.webp') center / cover;
-  animation: song-spin 3.6s linear infinite paused;
-}
-
-.song[data-on] .song-disc {
-  animation-play-state: running;
+  will-change: transform;
 }
 
 /* Ánh sáng đứng yên, chỉ đĩa quay */
@@ -3687,12 +3683,6 @@ a.sb-btn {
     rgba(255, 255, 255, 0.16) 62%,
     transparent 70%
   );
-}
-
-@keyframes song-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 .song-arm {
@@ -3712,18 +3702,18 @@ a.sb-btn {
 
 .song-name {
   position: absolute;
-  top: 18px;
-  right: 14px;
-  left: calc(var(--disc) + 42px);
+  top: 22px;
+  right: 16px;
+  left: calc(var(--disc) + 50px);
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 5;
   margin: 0;
-  font-size: 24px;
-  font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
 
@@ -3885,8 +3875,7 @@ a.sb-btn {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :is(.music-tile, .song-play)[aria-busy='true'] .music-ico,
-  .song-disc {
+  :is(.music-tile, .song-play)[aria-busy='true'] .music-ico {
     animation: none;
   }
   .song-arm {
@@ -3897,6 +3886,59 @@ a.sb-btn {
 .music-pick {
   width: 100%;
   text-align: left;
+}
+
+/* Dòng xếp thứ tự: nắm tay cầm bên phải rồi kéo */
+.music-sort {
+  background: var(--bg);
+}
+
+.music-order[data-dragging] .music-sort {
+  transition: transform 0.16s ease;
+}
+
+.music-order[data-dragging] .music-sort[data-lifted] {
+  position: relative;
+  z-index: 2;
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+  padding-inline: 10px;
+  background: #2b312a;
+  border-color: transparent;
+  border-radius: 8px;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-order[data-dragging] .music-sort {
+    transition: none;
+  }
+}
+
+.music-grip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: -6px -8px -6px 0;
+  padding: 0;
+  color: var(--quiet);
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.music-grip .ico {
+  width: 24px;
+  height: 24px;
+}
+
+.music-sorts {
+  display: flex;
+  gap: 8px;
 }
 
 .music-picked {

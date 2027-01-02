@@ -1,7 +1,31 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { formatDuration } from '../lib/run'
 import { nowPlaying, positionOf, type NowPlaying } from '../lib/spotify'
 import { IconPause, IconPlay, IconRestart } from './icons'
+
+/** độ mỗi mili giây: một vòng 3,6 giây */
+const SPIN = 360 / 3600
+
+/**
+ * Xoay đĩa từng khung hình, kể cả khi máy bật Giảm chuyển động: người dùng muốn đĩa quay
+ * lúc có nhạc. Dừng rồi phát tiếp là quay tiếp từ đúng góc đó.
+ */
+function useSpin(on: boolean) {
+  const ref = useRef<HTMLDivElement>(null)
+  const angle = useRef(0)
+  useEffect(() => {
+    if (!on) return
+    let last = performance.now()
+    let id = requestAnimationFrame(function turn(t) {
+      angle.current = (angle.current + Math.max(0, t - last) * SPIN) % 360
+      last = t
+      if (ref.current) ref.current.style.transform = `rotate(${angle.current}deg)`
+      id = requestAnimationFrame(turn)
+    })
+    return () => cancelAnimationFrame(id)
+  }, [on])
+  return ref
+}
 
 /**
  * Ô bài tủ: đĩa than in hình kính vỡ quay khi nhạc chạy, cần kim hạ xuống đĩa. Chạm đâu
@@ -23,10 +47,11 @@ export function SongBox({
   onToggle: () => void
   onRestart: () => void
 }) {
+  const disc = useSpin(on)
   return (
     <section className="song" data-on={on || undefined} aria-label="Bài tủ">
       <div className="song-vinyl" aria-hidden="true">
-        <div className="song-disc" />
+        <div className="song-disc" ref={disc} />
         <div className="song-sheen" />
       </div>
       <svg className="song-arm" viewBox="0 0 60 120" fill="none" aria-hidden="true">

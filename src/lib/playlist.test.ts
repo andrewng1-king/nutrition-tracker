@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { arrange, playlistId } from './playlist'
+import { arrange, byName, moveItem, playlistId } from './playlist'
 import { emptyData, readAppData } from './readData'
 
 const ID = '37i9dQZF1DX76Wlfdnj7AP'
@@ -35,7 +35,9 @@ describe('link playlist Spotify', () => {
   it('lựa chọn còn nguyên sau khi đọc lại từ backup hoặc Supabase', () => {
     const data = emptyData()
     data.settings.songPlaylist = ID
-    expect(readAppData(JSON.parse(JSON.stringify(data))).settings.songPlaylist).toBe(ID)
+    data.settings.playlistOrder = [ID]
+    const { songPlaylist, playlistOrder } = readAppData(JSON.parse(JSON.stringify(data))).settings
+    expect([songPlaylist, playlistOrder]).toEqual([ID, [ID]])
   })
 })
 
@@ -50,5 +52,20 @@ describe('xếp ô', () => {
     expect(ids('b', 'c')).toEqual(['b', 'ca'])
     expect(ids('c', 'c')).toEqual(['c', 'ab'])
     expect(ids('đã xoá', null)).toEqual([undefined, 'abc'])
+  })
+
+  it('tự xếp thì theo đúng thứ tự đó, playlist mới nằm cuối', () => {
+    const rest = (order: string[], song?: string) =>
+      arrange(lists, song, 'b', order).rest.map((l) => l.id).join('')
+    expect(rest(['c', 'a', 'b'])).toBe('cab')
+    expect(rest(['c', 'đã xoá'])).toBe('cab')
+    expect(rest(['c', 'a', 'b'], 'c')).toBe('ab')
+  })
+
+  it('đổi chỗ và xếp theo tên tiếng Việt', () => {
+    expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a'])
+    expect(moveItem(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b'])
+    const names = ['Tập 10', 'Đi bộ', 'Tập 2', 'chạy'].map((name) => ({ id: name, name }))
+    expect(byName(names).map((l) => l.name)).toEqual(['chạy', 'Đi bộ', 'Tập 2', 'Tập 10'])
   })
 })
