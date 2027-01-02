@@ -7,6 +7,7 @@ import { BoardPick, ScoreNumber } from '../components/Scoreboard'
 import { dateKey } from '../lib/dates'
 import { useData, useSync } from '../lib/hooks'
 import { usableItems } from '../lib/lift'
+import { playlistLinks } from '../lib/playlist'
 import {
   deleteWorkoutTemplate,
   downloadBackup,
@@ -131,6 +132,14 @@ export function Settings({ onBack, onSeeded }: { onBack: () => void; onSeeded: (
         )}
       </section>
 
+      <section className="set-sec">
+        <h2>Nhạc tập</h2>
+        <PlaylistInput
+          value={s.playlist ?? ''}
+          onChange={(playlist) => setSettings({ playlist })}
+        />
+      </section>
+
       <IconPicker />
 
       <SyncCard />
@@ -227,6 +236,53 @@ function WeightInput({ value, onChange }: { value: number; onChange: (kg: number
       }}
       onBlur={() => setRaw(null)}
     />
+  )
+}
+
+/** Chỉ lưu khi link đọc được hoặc ô đã xoá trắng; gõ dở thì giữ link cũ. */
+function PlaylistInput({
+  value,
+  onChange,
+}: {
+  value: string
+  onChange: (link: string | undefined) => void
+}) {
+  /** đang gõ dở; null = hiện đúng link đã lưu */
+  const [raw, setRaw] = useState<string | null>(null)
+  const bad = Boolean(raw?.trim()) && !playlistLinks(raw)
+  return (
+    <>
+      <div className="field">
+        <label htmlFor="s-playlist">Link playlist Spotify</label>
+        <input
+          id="s-playlist"
+          type="url"
+          inputMode="url"
+          autoComplete="off"
+          placeholder="https://open.spotify.com/playlist/…"
+          value={raw ?? value}
+          aria-invalid={bad || undefined}
+          aria-describedby="s-playlist-hint"
+          onChange={(e) => {
+            const text = e.target.value
+            setRaw(text)
+            const links = playlistLinks(text)
+            if (links) onChange(links.web)
+            else if (!text.trim()) onChange(undefined)
+          }}
+          onBlur={() => {
+            if (!bad) setRaw(null)
+          }}
+        />
+      </div>
+      <p id="s-playlist-hint" className={`ws-hint${bad ? ' warn' : ''}`}>
+        {bad
+          ? 'Đây không phải link playlist Spotify.'
+          : value
+            ? 'Nút Spotify ở góc phải trang buổi tập mở thẳng playlist này.'
+            : 'Trong Spotify, mở playlist, bấm Chia sẻ rồi Sao chép liên kết và dán vào đây.'}
+      </p>
+    </>
   )
 }
 
