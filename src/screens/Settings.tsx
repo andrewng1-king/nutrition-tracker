@@ -1,10 +1,12 @@
 import { useMemo, useRef, useState } from 'react'
+import { ConfirmPopup } from '../components/ConfirmPopup'
 import { DevTools } from '../components/DevTools'
 import { IconPicker } from '../components/IconPicker'
 import { Page } from '../components/Page'
+import { BoardPick, ScoreNumber } from '../components/Scoreboard'
+import { dateKey } from '../lib/dates'
 import { useData, useSync } from '../lib/hooks'
 import { usableItems } from '../lib/lift'
-import { sessionLabel } from '../lib/muscles'
 import {
   deleteWorkoutTemplate,
   downloadBackup,
@@ -14,6 +16,7 @@ import {
   setSettings,
 } from '../lib/storage'
 import { sendLoginCode, signOut, syncNow, verifyLoginCode } from '../lib/sync'
+import { weekLeft } from '../lib/today'
 
 const WEEKDAY_OPTIONS = [
   [1, 'T2'],
@@ -25,7 +28,12 @@ const WEEKDAY_OPTIONS = [
   [0, 'CN'],
 ] as const
 
-/** Trang cài đặt, mở từ nút góc phải màn Hôm nay. */
+const GOALS = ['2', '3', '4', '5', '6', '7'].map((g): [string, string] => [g, g])
+
+/** Việc xoá đang chờ xác nhận. */
+type Asking = { kind: 'template'; id: string; name: string } | { kind: 'all' }
+
+/** Trang cài đặt, mở từ nút góc phải màn Hôm nay. Con số to là mục tiêu tuần. */
 export function Settings({ onBack, onSeeded }: { onBack: () => void; onSeeded: () => void }) {
   const data = useData()
   const sync = useSync()
@@ -34,6 +42,8 @@ export function Settings({ onBack, onSeeded }: { onBack: () => void; onSeeded: (
   const exById = useMemo(() => exerciseMap(data), [data])
   const fileRef = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [asking, setAsking] = useState<Asking | null>(null)
+  const templates = data.workoutTemplates ?? []
 
   const toggleWeekday = (d: number) => {
     const has = s.runDayWeekdays.includes(d)
@@ -45,44 +55,39 @@ export function Settings({ onBack, onSeeded }: { onBack: () => void; onSeeded: (
   }
 
   return (
-    <Page title="Cài đặt" onBack={onBack}>
-      <section className="card col">
-        <h2 className="h2">Cơ thể</h2>
-        <div className="field">
-          <label htmlFor="s-weight">Cân nặng (kg)</label>
+    <Page
+      title="Cài đặt"
+      onBack={onBack}
+      tone="gym"
+      board={
+        <section className="sb" data-tone="gym">
+          <h1 className="sb-title">Mục tiêu mỗi tuần</h1>
+          <ScoreNumber value={String(s.weeklyGoal)} unit="buổi" />
+          <p className="sb-note">{weekLeft(data, dateKey())}</p>
+          <BoardPick
+            label="Số buổi mỗi tuần"
+            options={GOALS}
+            value={String(s.weeklyGoal)}
+            onChange={(goal) => setSettings({ weeklyGoal: Number(goal) })}
+          />
+        </section>
+      }
+    >
+      <section className="set-sec">
+        <div className="set-weight">
+          <label htmlFor="s-weight">Cân nặng</label>
           <WeightInput value={s.weightKg} onChange={(weightKg) => setSettings({ weightKg })} />
+          <span>kg</span>
         </div>
-        <p className="dim" style={{ margin: 0 }}>
-          Dùng để ước tính kcal đốt khi chạy, đi bộ dốc và volume bài thể trọng.
-        </p>
+        <p className="ws-hint">Dùng để tính kcal khi chạy, đi bộ dốc và volume bài thể trọng.</p>
       </section>
 
-      <section className="card col">
-        <h2 className="h2">Mục tiêu mỗi tuần</h2>
-        <div className="chips">
-          {[2, 3, 4, 5, 6, 7].map((goal) => (
-            <button
-              key={goal}
-              className="chip"
-              aria-pressed={s.weeklyGoal === goal}
-              onClick={() => setSettings({ weeklyGoal: goal })}
-            >
-              {goal} buổi
-            </button>
-          ))}
-        </div>
-        <p className="dim" style={{ margin: 0 }}>
-          Ngày nghỉ sẽ đếm xem tuần này bạn đã tập được mấy buổi.
-        </p>
-      </section>
-
-      <section className="card col">
-        <h2 className="h2">Ngày chạy bộ</h2>
-        <div className="chips">
+      <section className="set-sec">
+        <h2>Ngày chạy bộ</h2>
+        <div className="sb-week set-days" role="group" aria-label="Ngày chạy bộ">
           {WEEKDAY_OPTIONS.map(([d, label]) => (
             <button
               key={d}
-              className="chip"
               aria-pressed={s.runDayWeekdays.includes(d)}
               onClick={() => toggleWeekday(d)}
             >
@@ -90,41 +95,32 @@ export function Settings({ onBack, onSeeded }: { onBack: () => void; onSeeded: (
             </button>
           ))}
         </div>
-        <p className="dim" style={{ margin: 0 }}>
-          Những ngày này tự mang nhãn chạy bộ ở màn Hôm nay.
-        </p>
+        <p className="ws-hint">Những ngày này màn Hôm nay tự chọn chạy bộ.</p>
       </section>
 
-      <section className="card col">
-        <h2 className="h2">Buổi tập mẫu ({(data.workoutTemplates ?? []).length})</h2>
-        {(data.workoutTemplates ?? []).length === 0 ? (
-          <p className="empty" style={{ padding: '6px 0' }}>
-            Chưa có buổi mẫu nào. Log xong một buổi tạ, bấm “Lưu thành buổi mẫu”.
+      <section className="set-sec">
+        <h2>Buổi tập mẫu</h2>
+        {templates.length === 0 ? (
+          <p className="ws-hint">
+            Chưa có buổi mẫu nào. Trong một buổi tập, bấm “Lưu thành buổi mẫu” để dùng lại.
           </p>
         ) : (
           <div className="list">
-            {(data.workoutTemplates ?? []).map((t) => {
+            {templates.map((t) => {
               const items = usableItems(t.items, exById)
-              const label = sessionLabel(
-                items.map((i) => ({ exerciseId: i.exerciseId, sets: Array(i.sets) })),
-                exById,
-              )
               return (
                 <div key={t.id} className="list-item">
                   <span className="grow">
-                    <span className="truncate" style={{ display: 'block' }}>
-                      {t.name}
-                    </span>
-                    <span className="dim">
-                      {t.mode === 'gym' ? 'Gym' : 'Calisthenic'}
-                      {label ? ` · ${label}` : ''} · {items.length} bài
+                    <span className="sb-ex">{t.name}</span>
+                    <span className="sb-sub">
+                      {t.mode === 'gym' ? 'Gym' : 'Calisthenic'}, {items.length} bài,{' '}
+                      {items.reduce((sum, i) => sum + i.sets, 0)} set
                     </span>
                   </span>
                   <button
-                    className="btn sm danger"
-                    onClick={() => {
-                      if (confirm(`Xoá buổi mẫu “${t.name}”?`)) deleteWorkoutTemplate(t.id)
-                    }}
+                    className="set-del"
+                    aria-label={`Xoá buổi mẫu ${t.name}`}
+                    onClick={() => setAsking({ kind: 'template', id: t.id, name: t.name })}
                   >
                     Xoá
                   </button>
@@ -139,17 +135,17 @@ export function Settings({ onBack, onSeeded }: { onBack: () => void; onSeeded: (
 
       <SyncCard />
 
-      <section className="card col">
-        <h2 className="h2">Dữ liệu</h2>
-        <p className="dim" style={{ margin: 0 }}>
+      <section className="set-sec">
+        <h2>Dữ liệu</h2>
+        <p className="ws-hint">
           {signedIn
             ? 'Dữ liệu lưu trên máy và đồng bộ lên Supabase. Vẫn nên tải backup định kỳ.'
-            : 'Dữ liệu chỉ nằm trên máy này. Xoá dữ liệu trình duyệt là mất — tải backup định kỳ hoặc đăng nhập đồng bộ ở trên.'}
+            : 'Dữ liệu chỉ nằm trên máy này. Xoá dữ liệu trình duyệt là mất, nên tải backup định kỳ hoặc đăng nhập đồng bộ ở trên.'}
         </p>
-        <button className="btn full" onClick={downloadBackup}>
-          Tải file backup (.json)
+        <button className="sb-btn" onClick={downloadBackup}>
+          Tải file backup
         </button>
-        <button className="btn full" onClick={() => fileRef.current?.click()}>
+        <button className="sb-btn" onClick={() => fileRef.current?.click()}>
           Nạp lại từ file backup
         </button>
         <input
@@ -166,29 +162,45 @@ export function Settings({ onBack, onSeeded }: { onBack: () => void; onSeeded: (
           }}
         />
         {message && (
-          <p className="muted" style={{ margin: 0 }}>
+          <p className="ws-hint" role="status">
             {message}
           </p>
         )}
-        <button
-          className="btn danger full"
-          onClick={() => {
-            if (
-              confirm(
-                signedIn
-                  ? 'Xoá toàn bộ dữ liệu (buổi tập, bài tự thêm, buổi mẫu, số đo, cả dữ liệu ăn uống cũ) trên máy này VÀ trên tài khoản Supabase? Không khôi phục được.'
-                  : 'Xoá toàn bộ dữ liệu (buổi tập, bài tự thêm, buổi mẫu, số đo, cả dữ liệu ăn uống cũ)? Không khôi phục được.',
-              )
-            ) {
-              resetAll()
-              setMessage('Đã xoá toàn bộ dữ liệu.')
-            }
-          }}
-        >
-          Xoá toàn bộ dữ liệu
-        </button>
-        <DevTools onSeeded={onSeeded} />
+        <div className="ws-links">
+          <DevTools onSeeded={onSeeded} />
+          <button className="danger" onClick={() => setAsking({ kind: 'all' })}>
+            Xoá toàn bộ dữ liệu
+          </button>
+        </div>
       </section>
+
+      {asking?.kind === 'template' && (
+        <ConfirmPopup
+          title={`Xoá buổi mẫu “${asking.name}”?`}
+          text="Các buổi đã tập theo mẫu này vẫn giữ nguyên."
+          yes="Xoá buổi mẫu"
+          onNo={() => setAsking(null)}
+          onYes={() => {
+            deleteWorkoutTemplate(asking.id)
+            setAsking(null)
+          }}
+        />
+      )}
+      {asking?.kind === 'all' && (
+        <ConfirmPopup
+          title="Xoá toàn bộ dữ liệu?"
+          text={`Buổi tập, bài tự thêm, buổi mẫu, số đo và dữ liệu ăn uống cũ ${
+            signedIn ? 'trên máy này và trên tài khoản Supabase' : 'trên máy này'
+          } sẽ mất, không khôi phục được.`}
+          yes="Xoá toàn bộ"
+          onNo={() => setAsking(null)}
+          onYes={() => {
+            resetAll()
+            setAsking(null)
+            setMessage('Đã xoá toàn bộ dữ liệu.')
+          }}
+        />
+      )}
     </Page>
   )
 }
@@ -243,9 +255,9 @@ function SyncCard() {
 
   if (!sync.configured) {
     return (
-      <section className="card col">
-        <h2 className="h2">Đồng bộ Supabase</h2>
-        <p className="dim" style={{ margin: 0 }}>
+      <section className="set-sec">
+        <h2>Đồng bộ Supabase</h2>
+        <p className="ws-hint">
           Chưa cấu hình. Điền <b>VITE_SUPABASE_URL</b> và <b>VITE_SUPABASE_PUBLISHABLE_KEY</b>{' '}
           rồi build lại — làm theo SUPABASE.md trong mã nguồn.
         </p>
@@ -264,9 +276,9 @@ function SyncCard() {
 
   if (!sync.email) {
     return (
-      <section className="card col">
-        <h2 className="h2">Đồng bộ Supabase</h2>
-        <p className="dim" style={{ margin: 0 }}>
+      <section className="set-sec">
+        <h2>Đồng bộ Supabase</h2>
+        <p className="ws-hint">
           Đăng nhập để lưu dữ liệu lên Supabase và dùng trên nhiều máy. App vẫn chạy
           offline như cũ, có mạng thì tự đồng bộ.
         </p>
@@ -302,14 +314,15 @@ function SyncCard() {
         {sent ? (
           <>
             <button
-              className="btn primary full"
+              className="sb-btn main"
+              data-tone="gym"
               disabled={busy || code.length < 6}
               onClick={() => run(() => verifyLoginCode(email.trim(), code))}
             >
               {busy ? 'Đang kiểm tra…' : 'Đăng nhập'}
             </button>
             <button
-              className="btn full"
+              className="sb-btn"
               disabled={busy}
               onClick={() => run(() => sendLoginCode(email.trim()))}
             >
@@ -318,7 +331,8 @@ function SyncCard() {
           </>
         ) : (
           <button
-            className="btn primary full"
+            className="sb-btn main"
+              data-tone="gym"
             disabled={busy || !/^\S+@\S+\.\S+$/.test(email.trim())}
             onClick={() =>
               run(
@@ -339,7 +353,7 @@ function SyncCard() {
           </button>
         )}
         {message && (
-          <p className="muted" style={{ margin: 0, color: 'var(--warn)' }}>
+          <p className="ws-hint warn" role="alert">
             {message}
           </p>
         )}
@@ -351,7 +365,7 @@ function SyncCard() {
     sync.status === 'syncing'
       ? 'Đang đồng bộ…'
       : sync.status === 'offline'
-        ? 'Mất mạng — dữ liệu vẫn lưu trên máy, có mạng lại sẽ tự đẩy lên.'
+        ? 'Mất mạng. Dữ liệu vẫn lưu trên máy, có mạng lại sẽ tự đẩy lên.'
         : sync.status === 'error'
           ? `Lỗi đồng bộ: ${sync.error ?? 'không rõ'}`
           : sync.pending > 0
@@ -361,28 +375,23 @@ function SyncCard() {
               : 'Đã đăng nhập.'
 
   return (
-    <section className="card col">
-      <h2 className="h2">Đồng bộ Supabase</h2>
-      <p style={{ margin: 0 }}>{sync.email}</p>
-      <p
-        className="muted"
-        style={{ margin: 0, color: sync.status === 'error' ? 'var(--warn)' : undefined }}
-      >
-        {statusText}
-      </p>
+    <section className="set-sec">
+      <h2>Đồng bộ Supabase</h2>
+      <p className="sb-ex">{sync.email}</p>
+      <p className={`ws-hint${sync.status === 'error' ? ' warn' : ''}`}>{statusText}</p>
       <div className="grid2">
         <button
-          className="btn full"
+          className="sb-btn"
           disabled={sync.status === 'syncing'}
           onClick={() => void syncNow()}
         >
           Đồng bộ ngay
         </button>
-        <button className="btn full" onClick={() => void signOut()}>
+        <button className="sb-btn" onClick={() => void signOut()}>
           Đăng xuất
         </button>
       </div>
-      <p className="dim" style={{ margin: 0 }}>
+      <p className="ws-hint">
         Đăng xuất chỉ ngắt đồng bộ, dữ liệu trên máy giữ nguyên.
       </p>
     </section>

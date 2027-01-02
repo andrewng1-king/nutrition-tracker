@@ -185,6 +185,10 @@ export interface DayLog {
   weightKg?: number
   waistCm?: number
   note?: string
+  /** ghi chú của cả buổi, theo chế độ: "đau vai phải" */
+  liftNotes?: Partial<Record<LiftMode, string>>
+  /** exerciseId -> ghi chú của bài trong buổi này: "ghế số 4". Lần tập sau hiện lại. */
+  exNotes?: Record<string, string>
 }
 
 export interface PlanItem {

@@ -11,13 +11,13 @@ import { Sheet } from '../components/Sheet'
 import { Strength } from '../components/Strength'
 import { ModeTabs, type TrainMode } from '../components/TrainBoard'
 import type { LiftDraft } from '../lib/draft'
-import { dayLabel, n } from '../lib/format'
+import { dayLabel, n, shiftDate, shortDate } from '../lib/format'
 import { useData } from '../lib/hooks'
-import { isSessionLocked, liftDates, summarize } from '../lib/lift'
+import { asLogged, isSessionLocked, liftDates, stalledLifts, summarize } from '../lib/lift'
 import { dateKey } from '../lib/dates'
 import { sessionGroups } from '../lib/muscles'
-import { exerciseMap, getDay, setLiftDone } from '../lib/storage'
-import { workoutTitle } from '../lib/today'
+import { activeExercises, exerciseMap, getDay, setLiftDone } from '../lib/storage'
+import { shortLoad, workoutTitle } from '../lib/today'
 import type { Exercise, LiftMode } from '../lib/types'
 
 export function Training({
@@ -97,6 +97,8 @@ function LiftModeView({
   return (
     <>
       <Strength mode={mode}>
+        {/* Buổi hôm nay còn mở thì chưa tính: mới tick set nhẹ đầu tiên đã báo chững là sai. */}
+        <Stalled mode={mode} end={locked ? today : shiftDate(today, -1)} onOpen={setProgress} />
         <SessionHistory mode={mode} onOpen={openDate} />
       </Strength>
 
@@ -184,6 +186,64 @@ function LiftModeView({
         </Sheet>
       )}
     </>
+  )
+}
+
+const STALL_SHOWN = 4
+
+/** Bài tập đều mà mấy buổi liền không vượt mức tốt nhất. Không có bài nào thì ẩn hẳn. */
+function Stalled({
+  mode,
+  end,
+  onOpen,
+}: {
+  mode: LiftMode
+  end: string
+  onOpen: (ex: Exercise) => void
+}) {
+  const data = useData()
+  const [all, setAll] = useState(false)
+  const stalls = useMemo(
+    () =>
+      stalledLifts(
+        data,
+        activeExercises(data).filter((ex) => ex.mode === mode),
+        end,
+        data.settings.weightKg,
+      ),
+    [data, mode, end],
+  )
+  if (stalls.length === 0) return null
+
+  return (
+    <section>
+      <div className="log-head">
+        <h2>Đang chững lại</h2>
+        <span>{stalls.length} bài</span>
+      </div>
+      <p className="today-hint">
+        Thử thêm một set, đổi khoảng rep, hoặc đổi sang bài tương tự vài tuần.
+      </p>
+      {(all ? stalls : stalls.slice(0, STALL_SHOWN)).map(({ ex, sessions, best, set }) => (
+        <button key={ex.id} className="log-row" onClick={() => onOpen(ex)}>
+          <span>
+            <span className="sb-ex">{ex.name}</span>
+            <span className="sb-sub">
+              Tốt nhất {shortLoad(asLogged(ex, best.entry), set)}, {shortDate(best.date)}
+            </span>
+          </span>
+          <span className="log-num">
+            {sessions}
+            <small> buổi chưa tăng</small>
+          </span>
+        </button>
+      ))}
+      {!all && stalls.length > STALL_SHOWN && (
+        <button className="log-more" onClick={() => setAll(true)}>
+          Xem thêm {stalls.length - STALL_SHOWN} bài
+        </button>
+      )}
+    </section>
   )
 }
 

@@ -15,8 +15,8 @@ export function IconPicker() {
   const [icon, setIcon] = usePref<AppIcon>(ICON_PREF, 'lime', APP_ICONS)
 
   return (
-    <section className="card col">
-      <h2 className="h2">Icon app</h2>
+    <section className="set-sec">
+      <h2>Icon app</h2>
       <div className="icon-pick">
         {APP_ICONS.map((key) => (
           <button
@@ -34,10 +34,10 @@ export function IconPicker() {
       </div>
       {isIOS() ? (
         <>
-          <p className="dim" style={{ margin: 0 }}>
+          <p className="ws-hint">
             iPhone giữ icon từ lúc cài, app không tự đổi được. Muốn đổi icon trên màn hình chính:
           </p>
-          <ol className="icon-steps dim">
+          <ol className="icon-steps">
             <li>
               {isInstalled()
                 ? 'Tải file backup hoặc đăng nhập đồng bộ trước.'
@@ -56,7 +56,7 @@ export function IconPicker() {
           </ol>
         </>
       ) : (
-        <p className="dim" style={{ margin: 0 }}>
+        <p className="ws-hint">
           Icon trên tab đổi ngay. App đã cài có thể đổi chậm hơn hoặc phải cài lại. Nhớ tải file
           backup trước khi gỡ app.
         </p>

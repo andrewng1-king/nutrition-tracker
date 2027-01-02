@@ -20,13 +20,21 @@ import {
   type GroupVolume,
 } from '../lib/muscles'
 import { clearRest } from '../lib/rest'
-import { doneSets, openDrafts, tickPending } from '../lib/setRows'
-import { clearPlan, exerciseMap, getDay, setLiftDone, setLiftEntry } from '../lib/storage'
+import { doneSets, openDrafts } from '../lib/setRows'
+import {
+  clearPlan,
+  exerciseMap,
+  getDay,
+  setLiftDone,
+  setLiftEntry,
+  setWorkoutNote,
+} from '../lib/storage'
 import { flushSync, type SaveResult } from '../lib/sync'
 import type { LiftGroup, LiftMode } from '../lib/types'
 import { beatNote, sessionToBeat, workoutName } from '../lib/today'
 import { walkLabel } from '../lib/walk'
 import { IconCheck } from './icons'
+import { NoteField } from './Note'
 import { Popup } from './Popup'
 import { ScoreNumber } from './Scoreboard'
 
@@ -58,8 +66,9 @@ export function FinishSession({
 
   // Chụp lại phần chưa tick lúc mở popup — nháp không đổi trong lúc popup đang mở.
   const [drafts] = useState(() => openDrafts(draftStore.get(), date, mode, exById))
+  // Chỉ hỏi về set tự nhập. Set app điền sẵn mà không tick là set không tập, bỏ luôn.
   const unticked = drafts.filter((d) => d.pending.length > 0)
-  // Bài người dùng xác nhận là đã tập. Mặc định không bài nào: set điền sẵn mà lưu
+  // Bài người dùng xác nhận là đã tập. Mặc định không bài nào: set chưa tập mà lưu
   // nhầm thì hỏng kỷ lục và mục tiêu buổi sau, bỏ nhầm thì chỉ phải chạm một cái.
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set())
   const toggleKept = (id: string) => {
@@ -82,10 +91,8 @@ export function FinishSession({
   const [synced, setSynced] = useState<SaveResult>('local')
 
   const save = () => {
-    for (const { ex, draft } of unticked) {
-      if (!kept.has(ex.id)) continue
-      const body = isBodyweight(ex)
-      setLiftEntry(date, ex.id, doneSets(tickPending(draft.rows, body), body))
+    for (const { ex, kept: rows } of unticked) {
+      if (kept.has(ex.id)) setLiftEntry(date, ex.id, doneSets(rows, isBodyweight(ex)))
     }
     // Set đã tick đã nằm trong log từ lúc tick — nháp chỉ còn phần bị bỏ.
     clearDrafts(
@@ -291,6 +298,16 @@ export function SessionSummary({
       </header>
 
       <div className="finish-stats">
+        {heading ? (
+          <NoteField
+            label="Ghi chú buổi tập"
+            placeholder="VD: đau vai phải, ngủ ít"
+            value={day.liftNotes?.[mode] ?? ''}
+            onSave={(text) => setWorkoutNote(date, mode, text)}
+          />
+        ) : (
+          day.liftNotes?.[mode] && <p className="note-text">{day.liftNotes[mode]}</p>
+        )}
         <dl className="figs">
           <div>
             <dt>Bài</dt>
@@ -322,6 +339,7 @@ export function SessionSummary({
                     </span>
                   </div>
                   <span className="ws-sets num">{e.sets.map((set) => shortSet(set)).join('  ·  ')}</span>
+                  {day.exNotes?.[ex.id] && <p className="note-text">{day.exNotes[ex.id]}</p>}
                 </div>
               )
             })}

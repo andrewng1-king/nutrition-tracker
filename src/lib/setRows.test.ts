@@ -10,7 +10,7 @@ import {
   pendingIndexes,
   rowFromSet,
   rowToSet,
-  tickPending,
+  tickRows,
 } from './setRows'
 import type { Exercise } from './types'
 
@@ -169,6 +169,7 @@ describe('bài còn nháp lúc hoàn thành', () => {
     { id, name: id, mode: 'gym', group: 'chest', gear: 'db', ...x } as Exercise,
   ]
   const EX = new Map([ex('bench'), ex('row'), ex('pull', { mode: 'calisthenic', gear: 'body' })])
+  const typed = (kg: string, reps: string): DraftRow => ({ ...row(kg, reps), mine: true })
   const draft = (exerciseId: string, rows: DraftRow[], date = '2027-01-01') => ({
     [`${date}|${exerciseId}`]: {
       date,
@@ -182,8 +183,8 @@ describe('bài còn nháp lúc hoàn thành', () => {
 
   it('nêu đúng bài, số set đã tick và chưa tick', () => {
     const drafts: DraftMap = {
-      ...draft('bench', [row('30', '10'), row('30', '10'), row('', '')]),
-      ...draft('row', [row('40', '8', true), row('40', '8')]),
+      ...draft('bench', [typed('30', '10'), typed('30', '10'), typed('', '')]),
+      ...draft('row', [row('40', '8', true), typed('40', '8')]),
     }
     const open = openDrafts(drafts, '2027-01-01', 'gym', EX)
     expect(open.map((d) => [d.ex.id, d.done, d.pending.length])).toEqual([
@@ -203,8 +204,33 @@ describe('bài còn nháp lúc hoàn thành', () => {
     expect(openDrafts(drafts, '2027-01-01', 'calisthenic', EX)).toHaveLength(1)
   })
 
-  it('tick hết chỉ tick set điền đủ', () => {
-    const rows = tickPending([row('30', '10'), row('30', ''), row('30', '9', true)], false)
-    expect(rows.map((r) => r.done)).toEqual([true, false, true])
+  it('chỉ hỏi về set tự nhập, không hỏi set app điền sẵn', () => {
+    const filled = initialRows([], [], [
+      { kg: 30, reps: 10 },
+      { kg: 30, reps: 10 },
+      { kg: 30, reps: 10 },
+    ])
+    // chưa đụng gì, hoặc chỉ tick set đầu: không còn gì phải hỏi
+    expect(openDrafts(draft('bench', filled), '2027-01-01', 'gym', EX)[0].pending).toEqual([])
+    const ticked = tickRows(filled, [0])
+    expect(openDrafts(draft('bench', ticked), '2027-01-01', 'gym', EX)[0]).toMatchObject({
+      done: 1,
+      pending: [],
+    })
+    // bấm + ở set 1: các set dưới chép theo nhưng chỉ set 1 là của người dùng
+    const edited = editRowField(filled, 0, 'kg', '32,5')
+    const [open] = openDrafts(draft('bench', edited), '2027-01-01', 'gym', EX)
+    expect(open.pending).toEqual([{ kg: 32.5, reps: 10 }])
+    expect(open.kept.map((r) => r.done)).toEqual([true, false, false])
+  })
+
+  it('bài chưa tập bao giờ: gõ set 1 thì các set chép theo cũng là tự nhập', () => {
+    const typed = editRowField(
+      editRowField(initialRows([], [], []), 0, 'kg', '50'),
+      0,
+      'reps',
+      '8',
+    )
+    expect(openDrafts(draft('bench', typed), '2027-01-01', 'gym', EX)[0].pending).toHaveLength(3)
   })
 })

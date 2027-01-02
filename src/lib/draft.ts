@@ -19,6 +19,8 @@ export interface DraftRow {
   /** ô kg / rep đã được sửa tay — không tự chép theo set bên trên nữa */
   kgSet?: boolean
   repsSet?: boolean
+  /** set người dùng tự thêm hoặc tự gõ số, không phải số app điền sẵn từ lần trước */
+  mine?: boolean
 }
 
 export interface LiftDraft {

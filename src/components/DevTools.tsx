@@ -17,9 +17,7 @@ export function DevTools({ onSeeded }: { onSeeded: () => void }) {
 
   return (
     <>
-      <button className="btn full" onClick={() => setOpen(true)}>
-        Công cụ thử nghiệm
-      </button>
+      <button onClick={() => setOpen(true)}>Công cụ thử nghiệm</button>
 
       {open && (
         <DevSheet

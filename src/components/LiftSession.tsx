@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { clearDraft, clearDrafts, getDraft, saveDraft, type DraftRow } from '../lib/draft'
 import { dayLabel, matchName, n, shortDate, weekday } from '../lib/format'
 import { useData, useDrafts } from '../lib/hooks'
@@ -19,10 +19,13 @@ import {
   shortSet,
   suggestDropKg,
   summarize,
+  swapOptions,
+  targetSets,
   usableItems,
 } from '../lib/lift'
 import { dateKey } from '../lib/dates'
-import { LIFT_GROUP_LABELS, sessionLabel } from '../lib/muscles'
+import { LIFT_GROUP_LABELS, SUB_LABELS, sessionLabel } from '../lib/muscles'
+import { lastExerciseNote, lastWorkoutNote } from '../lib/notes'
 import { clearRest, primeAudio, restSecFor, startRest, useRest } from '../lib/rest'
 import {
   doneSets,
@@ -35,7 +38,7 @@ import {
   openDrafts,
   pendingIndexes,
   rowToSet,
-  tickPending,
+  tickRows,
 } from '../lib/setRows'
 import {
   activeExercises,
@@ -45,16 +48,22 @@ import {
   exerciseMap,
   getDay,
   saveWorkoutTemplate,
+  setExerciseNote,
   setLiftEntry,
   setWalk,
+  setWorkoutNote,
+  swapExercise,
 } from '../lib/storage'
 import { beatNote, planAsEntries, sessionToBeat, shortLoad, workoutName } from '../lib/today'
 import type { AppData, Exercise, LiftEntry, LiftMode, LiftSet, PlanItem } from '../lib/types'
+import { useWakeLock } from '../lib/wakeLock'
 import { walkLabel } from '../lib/walk'
+import { ConfirmPopup } from './ConfirmPopup'
 import { ExerciseForm } from './ExerciseForm'
 import { FinishSession } from './FinishSession'
 import { GroupFilter, NO_FILTER, matchesFilter } from './GroupFilter'
 import { IconArrowDown, IconCheck, IconTrash, IconX } from './icons'
+import { LastNote, NoteField } from './Note'
 import { Page } from './Page'
 import { RestBar } from './RestBar'
 import { ScoreNumber } from './Scoreboard'
@@ -67,6 +76,7 @@ type View =
   | { kind: 'session' }
   | { kind: 'pick' }
   | { kind: 'edit'; exerciseId: string }
+  | { kind: 'swap'; exerciseId: string }
   | { kind: 'form'; exerciseId?: string }
   | { kind: 'save-template' }
   | { kind: 'walk' }
@@ -100,7 +110,10 @@ export function LiftSession({
     initialExerciseId ? { kind: 'edit', exerciseId: initialExerciseId } : { kind: 'session' },
   )
   const [finishing, setFinishing] = useState(false)
+  const [clearing, setClearing] = useState(false)
   const rest = useRest()
+  // Ghi bù buổi cũ thì không cần giữ màn sáng.
+  useWakeLock(date === dateKey())
   // Đồng hồ nghỉ dính đáy mọi trang của buổi tập — đổi sang bài khác vẫn thấy.
   const restBar = rest ? <RestBar /> : null
 
@@ -152,6 +165,12 @@ export function LiftSession({
       toSession()
       return null
     }
+    const entry = lifts.find((e) => e.exerciseId === ex.id)
+    const planned = plan.find((p) => p.exerciseId === ex.id)?.sets
+    // Tập đủ set rồi thì không còn gì để đổi.
+    const canSwap = planned
+      ? (entry?.sets.length ?? 0) < planned.length
+      : !entry || Boolean(getDraft(date, ex.id))
     return (
       <Page
         title={ex.name}
@@ -159,20 +178,64 @@ export function LiftSession({
         footer={restBar}
         tone={mode}
         action={
-          <button
-            className="sb-btn small"
-            onClick={() => setView({ kind: 'form', exerciseId: ex.id })}
-          >
-            Sửa bài
-          </button>
+          canSwap && (
+            <button
+              className="sb-btn small"
+              onClick={() => setView({ kind: 'swap', exerciseId: ex.id })}
+            >
+              Đổi bài
+            </button>
+          )
         }
       >
         <SetEditor
           key={ex.id}
-          ex={asLogged(ex, lifts.find((e) => e.exerciseId === ex.id))}
+          ex={asLogged(ex, entry)}
           date={date}
-          planned={plan.find((p) => p.exerciseId === ex.id)?.sets}
+          planned={planned}
           onDone={toSession}
+          onEditExercise={() => setView({ kind: 'form', exerciseId: ex.id })}
+        />
+      </Page>
+    )
+  }
+
+  if (view.kind === 'swap') {
+    const ex = exById.get(view.exerciseId)
+    if (!ex) {
+      toSession()
+      return null
+    }
+    const done = lifts.find((e) => e.exerciseId === ex.id)?.sets.length ?? 0
+    const count =
+      plan.find((p) => p.exerciseId === ex.id)?.sets.length ?? getDraft(date, ex.id)?.rows.length ?? 3
+    const left = Math.max(1, count - done)
+    return (
+      <Page
+        title="Đổi bài"
+        onBack={() => setView({ kind: 'edit', exerciseId: ex.id })}
+        footer={restBar}
+        tone={mode}
+      >
+        <SwapView
+          data={data}
+          date={date}
+          ex={ex}
+          done={done}
+          left={left}
+          options={swapOptions(
+            data,
+            ex,
+            exercises,
+            new Set([...lifts, ...plan].map((e) => e.exerciseId)),
+            date,
+          )}
+          onPick={(id) => {
+            const [item] = planWithTargets(data, { items: [{ exerciseId: id, sets: left }] }, date, exById)
+            swapExercise(date, ex.id, item)
+            clearDraft(date, ex.id)
+            setView({ kind: 'edit', exerciseId: id })
+          }}
         />
       </Page>
     )
@@ -300,6 +363,8 @@ export function LiftSession({
         </>
       }
     >
+      {!fresh && <LastNote note={lastWorkoutNote(data, mode, date)} />}
+
       {fresh && <StartSession data={data} date={date} mode={mode} exById={exById} />}
 
       {(rows.length > 0 || walk) && (
@@ -366,6 +431,15 @@ export function LiftSession({
       )}
 
       {!fresh && (
+        <NoteField
+          label="Ghi chú buổi tập"
+          placeholder="VD: đau vai phải, ngủ ít"
+          value={day.liftNotes?.[mode] ?? ''}
+          onSave={(text) => setWorkoutNote(date, mode, text)}
+        />
+      )}
+
+      {!fresh && (
         <div className="ws-links">
           {lifts.length > 0 && (
             <button onClick={() => setView({ kind: 'save-template' })}>Lưu thành buổi mẫu</button>
@@ -382,20 +456,34 @@ export function LiftSession({
               Bỏ {unlogged.length} bài chưa tập khỏi kế hoạch
             </button>
           )}
-          <button
-            className="danger"
-            onClick={() => {
-              const ids = rows.map((r) => r.ex.id)
-              clearWorkout(date, ids, mode)
-              clearDrafts(date, ids)
-              if (walk) setWalk(date, undefined)
-              clearRest()
-              onClose()
-            }}
-          >
+          <button className="danger" onClick={() => setClearing(true)}>
             Xoá cả buổi tập
           </button>
         </div>
+      )}
+
+      {clearing && (
+        <ConfirmPopup
+          tone={mode}
+          title="Xoá cả buổi tập này?"
+          text={
+            lifts.length > 0
+              ? `${lifts.reduce((sum, e) => sum + e.sets.length, 0)} set đã tick của ${lifts.length} bài${walk ? ', cả phần đi bộ dốc,' : ''} sẽ mất, không lấy lại được.`
+              : walk
+                ? 'Kế hoạch và phần đi bộ dốc của buổi này sẽ mất, không lấy lại được.'
+                : 'Chưa có set nào được tick. Kế hoạch của buổi này sẽ bị bỏ.'
+          }
+          yes="Xoá buổi tập"
+          onNo={() => setClearing(false)}
+          onYes={() => {
+            const ids = rows.map((r) => r.ex.id)
+            clearWorkout(date, ids, mode)
+            clearDrafts(date, ids)
+            if (walk) setWalk(date, undefined)
+            clearRest()
+            onClose()
+          }}
+        />
       )}
 
       {finishing && (
@@ -653,37 +741,94 @@ function PickView({
         <p className="empty">Không có bài nào khớp.</p>
       ) : (
         <div className="list">
-          {list.map((ex) => {
-            const last = lastSetsFor(data, ex.id, date)
-            const top = last?.sets[0]
-            return (
-              <button key={ex.id} className="list-item" onClick={() => onPick(ex.id)}>
-                <span className="grow">
-                  <span className="sb-ex">{ex.name}</span>
-                  <span className="sb-sub">
-                    {LIFT_GROUP_LABELS[ex.group]}, {GEAR_LABELS[ex.gear].toLowerCase()}
-                    {loggedIds.has(ex.id)
-                      ? '. Đã tập trong buổi này'
-                      : plannedIds.has(ex.id) && '. Có trong buổi này'}
-                  </span>
-                </span>
-                {top ? (
-                  <span className="pick-last">
-                    {shortLoad(asLogged(ex, last), top)}
-                    <small>{shortDate(last!.date)}</small>
-                  </span>
-                ) : (
-                  <span className="sb-sub">chưa tập</span>
-                )}
-              </button>
-            )
-          })}
+          {list.map((ex) => (
+            <PickRow key={ex.id} data={data} ex={ex} date={date} onPick={onPick}>
+              {LIFT_GROUP_LABELS[ex.group]}, {GEAR_LABELS[ex.gear].toLowerCase()}
+              {loggedIds.has(ex.id)
+                ? '. Đã tập trong buổi này'
+                : plannedIds.has(ex.id) && '. Có trong buổi này'}
+            </PickRow>
+          ))}
         </div>
       )}
 
       <button className="sb-btn" onClick={onCreate}>
         + Tạo bài mới
       </button>
+    </>
+  )
+}
+
+/** Một bài để chọn: tên, dòng phụ (`children`) và mức tạ lần gần nhất. */
+function PickRow({
+  data,
+  ex,
+  date,
+  onPick,
+  children,
+}: {
+  data: AppData
+  ex: Exercise
+  date: string
+  onPick: (id: string) => void
+  children: ReactNode
+}) {
+  const last = lastSetsFor(data, ex.id, date)
+  const top = last?.sets[0]
+  return (
+    <button className="list-item" onClick={() => onPick(ex.id)}>
+      <span className="grow">
+        <span className="sb-ex">{ex.name}</span>
+        <span className="sb-sub">{children}</span>
+      </span>
+      {top ? (
+        <span className="pick-last">
+          {shortLoad(asLogged(ex, last), top)}
+          <small>{shortDate(last!.date)}</small>
+        </span>
+      ) : (
+        <span className="sb-sub">chưa tập</span>
+      )}
+    </button>
+  )
+}
+
+/** Máy có người dùng: chọn bài khác cùng nhóm cơ, bài cũ rời kế hoạch. */
+function SwapView({
+  data,
+  date,
+  ex,
+  done,
+  left,
+  options,
+  onPick,
+}: {
+  data: AppData
+  date: string
+  ex: Exercise
+  done: number
+  left: number
+  options: Exercise[]
+  onPick: (id: string) => void
+}) {
+  return (
+    <>
+      <p className="ws-hint">
+        {done > 0
+          ? `Giữ ${done} set đã tick của ${ex.name}, tập ${left} set còn lại bằng bài khác.`
+          : `Thay ${ex.name} bằng bài khác, ${left} set.`}
+      </p>
+      {options.length === 0 ? (
+        <p className="empty">Không còn bài {LIFT_GROUP_LABELS[ex.group].toLowerCase()} nào khác.</p>
+      ) : (
+        <div className="list">
+          {options.map((x) => (
+            <PickRow key={x.id} data={data} ex={x} date={date} onPick={onPick}>
+              {(x.subs ?? []).map((s) => SUB_LABELS[s]).join(', ') || LIFT_GROUP_LABELS[x.group]}
+            </PickRow>
+          ))}
+        </div>
+      )}
     </>
   )
 }
@@ -711,11 +856,13 @@ function SetEditor({
   date,
   planned,
   onDone,
+  onEditExercise,
 }: {
   ex: Exercise
   date: string
   planned?: LiftSet[]
   onDone: () => void
+  onEditExercise: () => void
 }) {
   const data = useData()
   const existing = (getDay(date, data).lifts ?? []).find((e) => e.exerciseId === ex.id)
@@ -728,11 +875,12 @@ function SetEditor({
     [data, ex, date, bodyKg],
   )
 
-  // Có nháp thì mở lại đúng những gì đang gõ dở; không thì dựng từ log / kế hoạch / lần trước.
+  // Có nháp thì mở lại đúng những gì đang gõ dở; không thì dựng từ log / kế hoạch. Bài
+  // thêm ngang giữa buổi cũng có mục tiêu nhỉnh hơn lần trước, như bài trong kế hoạch.
   const [rows, setRows] = useState<DraftRow[]>(
     () =>
       getDraft(date, ex.id)?.rows ??
-      initialRows(existing?.sets ?? [], planned ?? [], last?.sets ?? []),
+      initialRows(existing?.sets ?? [], planned ?? [], targetSets(ex, last?.sets ?? [])),
   )
   const rowsRef = useRef(rows)
   const touched = useRef(false)
@@ -806,7 +954,7 @@ function SetEditor({
   const patchDrop = (i: number, j: number, patch: Partial<DraftRow['drops'][number]>) =>
     change((prev) =>
       prev.map((r, k) =>
-        k === i ? { ...r, drops: r.drops.map((d, m) => (m === j ? { ...d, ...patch } : d)) } : r,
+        k === i ? { ...r, mine: true, drops: r.drops.map((d, m) => (m === j ? { ...d, ...patch } : d)) } : r,
       ),
     )
 
@@ -816,13 +964,13 @@ function SetEditor({
         if (k !== i) return r
         const src = r.drops[r.drops.length - 1] ?? r
         const kg = suggestDropKg(parseKg(src.kg), step)
-        return { ...r, drops: [...r.drops, { kg: kg > 0 ? kgInput(kg) : '', reps: src.reps }] }
+        return { ...r, mine: true, drops: [...r.drops, { kg: kg > 0 ? kgInput(kg) : '', reps: src.reps }] }
       }),
     )
 
   const removeDrop = (i: number, j: number) =>
     change((prev) =>
-      prev.map((r, k) => (k === i ? { ...r, drops: r.drops.filter((_, m) => m !== j) } : r)),
+      prev.map((r, k) => (k === i ? { ...r, mine: true, drops: r.drops.filter((_, m) => m !== j) } : r)),
     )
 
   const removeRow = (i: number) => {
@@ -871,7 +1019,7 @@ function SetEditor({
   }
 
   const tickAllAndFinish = () => {
-    change((prev) => tickPending(prev, body))
+    change((prev) => tickRows(prev, pending))
     finish()
   }
 
@@ -1027,6 +1175,8 @@ function SetEditor({
 
   return (
     <>
+      <LastNote note={lastExerciseNote(data, ex.id, date)} />
+
       <div className="set-list" ref={list} data-dragging={sort.drag ? true : undefined}>
         {rows.map((r, i) => {
           const lifted = sort.drag?.from === i
@@ -1076,7 +1226,7 @@ function SetEditor({
             // set mới chép mức tạ và rep của set cuối — hiệp sau thường giữ nguyên
             return [
               ...prev,
-              { kg: tail?.kg ?? '', reps: tail?.reps ?? '', done: false, drops: [] },
+              { kg: tail?.kg ?? '', reps: tail?.reps ?? '', done: false, drops: [], mine: true },
             ]
           })
           setPick(null)
@@ -1124,11 +1274,11 @@ function SetEditor({
       {ask ? (
         <div className="ws-ask">
           <p>Còn {pending.length} set đã điền nhưng chưa tick.</p>
-          <button className="sb-btn main" data-tone={ex.mode} onClick={tickAllAndFinish}>
-            Tick hết và lưu {doneCount + pending.length} set
-          </button>
-          <button className="sb-btn" onClick={finish}>
+          <button className="sb-btn main" data-tone={ex.mode} onClick={finish}>
             Chỉ giữ {doneCount} set đã tick
+          </button>
+          <button className="sb-btn" onClick={tickAllAndFinish}>
+            Tick hết và lưu {doneCount + pending.length} set
           </button>
           <button className="sb-btn" onClick={() => setAsk(false)}>
             Quay lại
@@ -1147,26 +1297,37 @@ function SetEditor({
           }}
         >
           {doneCount === 0
-            ? `Lưu${pending.length > 0 ? ` ${pending.length} set` : ''}`
+            ? pending.length > 0
+              ? `Tick hết và lưu ${pending.length} set`
+              : 'Lưu'
             : `Xong bài, ${doneCount} set`}
         </button>
       )}
 
-      {(existing || planned || started) && (
-        <div className="ws-links">
+      <NoteField
+        label="Ghi chú bài này"
+        placeholder="VD: ghế số 4, tay cầm hẹp"
+        value={getDay(date, data).exNotes?.[ex.id] ?? ''}
+        onSave={(text) => setExerciseNote(date, ex.id, text)}
+      />
+
+      <div className="ws-links">
+        <button onClick={onEditExercise}>Sửa bài</button>
+        {(existing || planned || started) && (
           <button
             className="danger"
             onClick={() => {
               setLiftEntry(date, ex.id, [])
               clearPlan(date, [ex.id])
               clearDraft(date, ex.id)
+              setExerciseNote(date, ex.id, '')
               onDone()
             }}
           >
             Bỏ bài này khỏi buổi tập
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </>
   )
 }

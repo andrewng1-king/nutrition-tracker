@@ -9,6 +9,7 @@ import {
   chooseRest,
   chooseRun,
   chooseWorkout,
+  clearWorkout,
   deleteExercises,
   exerciseMap,
   exportJSON,
@@ -18,8 +19,12 @@ import {
   resetExercise,
   restoreExercise,
   saveExercise,
+  setExerciseNote,
+  setWorkoutNote,
   store,
+  swapExercise,
 } from './storage'
+import { lastExerciseNote, lastWorkoutNote } from './notes'
 import type { DayLog, LiftEntry } from './types'
 
 const TODAY = '2027-01-01'
@@ -161,5 +166,79 @@ describe('dữ liệu bản cũ', () => {
     expect(store.get().settings).toEqual({ weightKg: 70, runDayWeekdays: [1], weeklyGoal: 6 })
     store.applyRemote((d) => ({ ...d, settings: { weightKg: 71, runDayWeekdays: [] } as never }))
     expect(store.get().settings).toEqual({ weightKg: 71, runDayWeekdays: [], weeklyGoal: 6 })
+  })
+})
+
+describe('đổi bài giữa buổi', () => {
+  const planned = (id: string, sets: number) => ({
+    exerciseId: id,
+    sets: Array.from({ length: sets }, () => ({ kg: 40, reps: 11 })),
+  })
+  const [, , c] = gym
+  const ids = () => at().plan?.map((p) => [p.exerciseId, p.sets.length])
+
+  it('bài mới vào đúng chỗ bài cũ', () => {
+    replaceAll({ ...blankData(), days: { [TODAY]: day(TODAY, { plan: [planned(a.id, 4), planned(b.id, 3)] }) } })
+    setExerciseNote(TODAY, a.id, 'ghế số 4')
+    swapExercise(TODAY, a.id, planned(c.id, 4))
+    expect(ids()).toEqual([[c.id, 4], [b.id, 3]])
+    expect(at().exNotes).toBeUndefined()
+  })
+
+  it('bài cũ tập dở thì giữ các set đã tick', () => {
+    replaceAll({
+      ...blankData(),
+      days: { [TODAY]: day(TODAY, { lifts: [log(a.id)], plan: [planned(a.id, 4), planned(b.id, 3)] }) },
+    })
+    setExerciseNote(TODAY, a.id, 'ghế số 4')
+    swapExercise(TODAY, a.id, planned(c.id, 3))
+    expect(ids()).toEqual([[a.id, 1], [c.id, 3], [b.id, 3]])
+    expect(at().lifts).toHaveLength(1)
+    expect(at().exNotes).toEqual({ [a.id]: 'ghế số 4' })
+  })
+
+  it('bài ngoài kế hoạch thì bài mới xếp cuối', () => {
+    replaceAll({ ...blankData(), days: { [TODAY]: day(TODAY, { plan: [planned(b.id, 3)] }) } })
+    swapExercise(TODAY, a.id, planned(c.id, 3))
+    expect(ids()).toEqual([[b.id, 3], [c.id, 3]])
+  })
+})
+
+describe('ghi chú', () => {
+  it('lưu, hiện lại lần sau, xoá trắng là bỏ', () => {
+    setExerciseNote('2026-12-20', a.id, ' ghế số 4 ')
+    setWorkoutNote('2026-12-20', 'gym', 'đau vai')
+    expect(lastExerciseNote(store.get(), a.id, TODAY)).toEqual({ date: '2026-12-20', text: 'ghế số 4' })
+    expect(lastWorkoutNote(store.get(), 'gym', TODAY)?.text).toBe('đau vai')
+    expect(lastWorkoutNote(store.get(), 'calisthenic', TODAY)).toBeUndefined()
+    // ghi chú buổi quá 30 ngày thì thôi, ghi chú bài thì còn
+    expect(lastWorkoutNote(store.get(), 'gym', '2027-03-01')).toBeUndefined()
+    expect(lastExerciseNote(store.get(), a.id, '2027-03-01')?.text).toBe('ghế số 4')
+    setExerciseNote('2026-12-20', a.id, '')
+    setWorkoutNote('2026-12-20', 'gym', '  ')
+    expect(at('2026-12-20')).toMatchObject({ exNotes: undefined, liftNotes: undefined })
+  })
+
+  it('đi theo file backup, thứ không phải chữ thì bỏ', () => {
+    setExerciseNote(TODAY, a.id, 'ghế số 4')
+    const json = exportJSON()
+    replaceAll(blankData())
+    expect(importJSON(json).ok).toBe(true)
+    expect(at().exNotes).toEqual({ [a.id]: 'ghế số 4' })
+    const bad = JSON.parse(json)
+    bad.days[TODAY].exNotes = { [a.id]: { x: 1 }, [b.id]: 'ok' }
+    expect(importJSON(JSON.stringify(bad)).ok).toBe(true)
+    expect(at().exNotes).toEqual({ [b.id]: 'ok' })
+  })
+
+  it('xoá cả buổi gym thì ghi chú của buổi đó đi theo, buổi khác còn nguyên', () => {
+    replaceAll({ ...blankData(), days: { [TODAY]: day(TODAY, { lifts: [log(a.id), log(cal[0].id)] }) } })
+    setExerciseNote(TODAY, a.id, 'x')
+    setExerciseNote(TODAY, cal[0].id, 'y')
+    setWorkoutNote(TODAY, 'gym', 'z')
+    setWorkoutNote(TODAY, 'calisthenic', 't')
+    clearWorkout(TODAY, [a.id], 'gym')
+    expect(at().exNotes).toEqual({ [cal[0].id]: 'y' })
+    expect(at().liftNotes).toEqual({ calisthenic: 't' })
   })
 })

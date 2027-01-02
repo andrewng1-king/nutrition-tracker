@@ -18,9 +18,11 @@ import {
   sessionPrs,
   setVolume,
   shortSet,
+  stalledLifts,
   stepValue,
   suggestDropKg,
   summarize,
+  swapOptions,
   topSet,
 } from './lift'
 import { DEFAULT_SETTINGS } from './dayTypes'
@@ -463,5 +465,77 @@ describe('planFromTemplate', () => {
       { kg: 0, reps: 0 },
       { kg: 0, reps: 0 },
     ])
+  })
+})
+
+describe('stalledLifts', () => {
+  const run = (sets: [number, number][], from = 1, end = '2026-09-30') =>
+    stalledLifts(
+      appData(
+        Object.fromEntries(
+          sets.map((s, i) => [
+            `2026-09-${String(from + i * 3).padStart(2, '0')}`,
+            [entry('lat-pulldown', [s])],
+          ]),
+        ),
+      ),
+      [pulldown],
+      end,
+    )
+
+  it('flags a lift with three sessions in a row below or equal to its best', () => {
+    const [stall] = run([[50, 8], [50, 10], [50, 10], [50, 9], [50, 10]])
+    expect(stall.sessions).toBe(3)
+    expect(stall.best.date).toBe('2026-09-04')
+    expect(stall.set).toMatchObject({ kg: 50, reps: 10 })
+  })
+
+  it('is quiet while the lift improves, or with too little history', () => {
+    expect(run([[50, 8], [50, 8], [50, 8], [50, 9]])).toEqual([])
+    expect(run([[50, 10], [50, 9], [50, 9]])).toEqual([])
+  })
+
+  it('leaves out lifts not trained for four weeks', () => {
+    const sets: [number, number][] = [[50, 10], [50, 9], [50, 9], [50, 9]]
+    expect(run(sets)).toHaveLength(1)
+    expect(run(sets, 1, '2026-10-30')).toEqual([])
+  })
+
+  it('compares with the last 90 days only', () => {
+    const data = appData({
+      '2026-05-01': [entry('lat-pulldown', [[80, 10]])],
+      '2026-09-01': [entry('lat-pulldown', [[50, 8]])],
+      '2026-09-04': [entry('lat-pulldown', [[50, 9]])],
+      '2026-09-07': [entry('lat-pulldown', [[50, 10]])],
+      '2026-09-10': [entry('lat-pulldown', [[50, 11]])],
+    })
+    expect(stalledLifts(data, [pulldown], '2026-09-12')).toEqual([])
+  })
+})
+
+describe('swapOptions', () => {
+  const ex = (id: string, subs: Exercise['subs'], group: Exercise['group'] = 'back'): Exercise => ({
+    id,
+    name: id,
+    group,
+    subs,
+    mode: 'gym',
+    gear: 'stack',
+  })
+
+  it('same muscle group only, closest match first, then the most recently trained', () => {
+    const from = ex('from', ['back-mid'])
+    const all = [
+      from,
+      ex('a-other', ['back-lower']),
+      ex('b-match', ['back-mid']),
+      ex('c-match-trained', ['back-mid']),
+      ex('in-workout', ['back-mid']),
+      ex('chest', ['chest-mid'], 'chest'),
+    ]
+    const data = appData({ '2026-09-01': [entry('c-match-trained', [[50, 10]])] })
+    expect(
+      swapOptions(data, from, all, new Set(['in-workout']), '2026-09-05').map((x) => x.id),
+    ).toEqual(['c-match-trained', 'b-match', 'a-other'])
   })
 })
