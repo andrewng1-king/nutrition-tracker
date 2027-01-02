@@ -1,26 +1,29 @@
 /** Mã playlist trong link chia sẻ (kể cả /intl-vi/, ?si=…) hoặc trong spotify:playlist:… */
 const PLAYLIST = /^(?:https?:\/\/open\.spotify\.com\/(?:[\w-]+\/)*playlist\/|spotify:playlist:)([A-Za-z0-9]{22})(?![A-Za-z0-9])/
-/** Link rút gọn: không có mã playlist bên trong, chỉ mở nguyên link được. */
-const SHORT = /^https:\/\/spotify\.link\/[A-Za-z0-9]+/
 
-export type PlaylistLinks = {
-  /** mở thẳng app Spotify */
-  app: string
-  /** mở trên web, cho máy tính có thể chưa cài Spotify */
-  web: string
+/** Đọc mã playlist từ link; không phải link playlist Spotify thì null. */
+export function playlistId(raw: unknown): string | null {
+  return typeof raw === 'string' ? (PLAYLIST.exec(raw.trim())?.[1] ?? null) : null
 }
 
-/**
- * Đọc link playlist người dùng dán vào; không phải playlist Spotify thì null. Link trả về
- * luôn được dựng lại từ phần đã khớp, nên chữ lạ trong cài đặt không bao giờ thành href.
- */
-export function playlistLinks(raw: unknown): PlaylistLinks | null {
-  if (typeof raw !== 'string') return null
-  const text = raw.trim()
-  const id = PLAYLIST.exec(text)?.[1]
-  if (id) {
-    return { app: `spotify:playlist:${id}`, web: `https://open.spotify.com/playlist/${id}` }
+export interface Playlist {
+  id: string
+  name: string
+}
+
+export const playlistUri = (id: string) => `spotify:playlist:${id}`
+/** Mở trên web, cho máy tính có thể chưa cài Spotify. */
+export const playlistWeb = (id: string) => `https://open.spotify.com/playlist/${id}`
+
+/** Tách ô lớn khỏi lưới, và đưa playlist tập (link dán từ bản trước) lên đầu. */
+export function arrange(
+  lists: Playlist[],
+  songId: string | undefined,
+  workoutId: string | null,
+): { song: Playlist | undefined; rest: Playlist[] } {
+  const rest = lists.filter((l) => l.id !== songId)
+  return {
+    song: lists.find((l) => l.id === songId),
+    rest: [...rest.filter((l) => l.id === workoutId), ...rest.filter((l) => l.id !== workoutId)],
   }
-  const short = SHORT.exec(text)?.[0]
-  return short ? { app: short, web: short } : null
 }

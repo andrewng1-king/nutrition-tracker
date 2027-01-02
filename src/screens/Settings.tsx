@@ -3,19 +3,20 @@ import { ConfirmPopup } from '../components/ConfirmPopup'
 import { DevTools } from '../components/DevTools'
 import { IconPicker } from '../components/IconPicker'
 import { Page } from '../components/Page'
-import { SpotifyConnect } from '../components/SpotifyConnect'
 import { BoardPick, ScoreNumber } from '../components/Scoreboard'
+import { lastWaist } from '../lib/body'
 import { dateKey } from '../lib/dates'
 import { useData, useSync } from '../lib/hooks'
 import { usableItems } from '../lib/lift'
-import { playlistLinks } from '../lib/playlist'
 import { disconnectSpotify } from '../lib/spotify'
 import {
   deleteWorkoutTemplate,
   downloadBackup,
   exerciseMap,
+  getDay,
   importJSON,
   resetAll,
+  setDayField,
   setSettings,
 } from '../lib/storage'
 import { sendLoginCode, signOut, syncNow, verifyLoginCode } from '../lib/sync'
@@ -47,6 +48,7 @@ export function Settings({ onBack, onSeeded }: { onBack: () => void; onSeeded: (
   const [message, setMessage] = useState<string | null>(null)
   const [asking, setAsking] = useState<Asking | null>(null)
   const templates = data.workoutTemplates ?? []
+  const today = dateKey()
 
   const toggleWeekday = (d: number) => {
     const has = s.runDayWeekdays.includes(d)
@@ -79,10 +81,25 @@ export function Settings({ onBack, onSeeded }: { onBack: () => void; onSeeded: (
       <section className="set-sec">
         <div className="set-weight">
           <label htmlFor="s-weight">Cân nặng</label>
-          <WeightInput value={s.weightKg} onChange={(weightKg) => setSettings({ weightKg })} />
+          <MeasureInput
+            id="s-weight"
+            value={s.weightKg}
+            onChange={(weightKg) => weightKg && setSettings({ weightKg })}
+          />
           <span>kg</span>
         </div>
         <p className="ws-hint">Dùng để tính kcal khi chạy, đi bộ dốc và volume bài thể trọng.</p>
+        <div className="set-weight">
+          <label htmlFor="s-waist">Vòng eo</label>
+          <MeasureInput
+            id="s-waist"
+            value={getDay(today, data).waistCm}
+            placeholder={lastWaist(data, today)}
+            onChange={(waistCm) => setDayField(today, { waistCm })}
+          />
+          <span>cm</span>
+        </div>
+        <p className="ws-hint">Lưu cho hôm nay. Số mờ là lần đo trước.</p>
       </section>
 
       <section className="set-sec">
@@ -132,15 +149,6 @@ export function Settings({ onBack, onSeeded }: { onBack: () => void; onSeeded: (
             })}
           </div>
         )}
-      </section>
-
-      <section className="set-sec">
-        <h2>Nhạc tập</h2>
-        <PlaylistInput
-          value={s.playlist ?? ''}
-          onChange={(playlist) => setSettings({ playlist })}
-        />
-        {s.playlist && <SpotifyConnect clientId={s.spotifyClientId} />}
       </section>
 
       <IconPicker />
@@ -218,77 +226,40 @@ export function Settings({ onBack, onSeeded }: { onBack: () => void; onSeeded: (
   )
 }
 
-/** Dưới mức này là đang gõ dở ("6" của "61"), chưa phải cân nặng thật. */
-const MIN_WEIGHT = 20
+/** Dưới mức này là đang gõ dở ("6" của "61"), chưa phải số đo thật. */
+const MIN_MEASURE = 20
 
-/** Xoá trắng để gõ lại thì chưa ghi gì — không thì cân nặng thành 0 trong lúc gõ. */
-function WeightInput({ value, onChange }: { value: number; onChange: (kg: number) => void }) {
+/** Xoá trắng để gõ lại báo `undefined`; đang gõ dở thì chưa báo gì — không thì số đo thành 0. */
+function MeasureInput({
+  id,
+  value,
+  placeholder,
+  onChange,
+}: {
+  id: string
+  value: number | undefined
+  placeholder?: number
+  onChange: (value: number | undefined) => void
+}) {
   /** đang gõ dở; null = hiện đúng số đã lưu */
   const [raw, setRaw] = useState<string | null>(null)
   return (
     <input
-      id="s-weight"
+      id={id}
       type="number"
       inputMode="decimal"
       step="0.1"
-      min={MIN_WEIGHT}
-      value={raw ?? value}
+      min={MIN_MEASURE}
+      value={raw ?? value ?? ''}
+      placeholder={placeholder === undefined ? undefined : String(placeholder)}
       onChange={(e) => {
-        setRaw(e.target.value)
-        const kg = Number(e.target.value)
-        if (kg >= MIN_WEIGHT) onChange(kg)
+        const text = e.target.value
+        setRaw(text)
+        if (text === '') onChange(undefined)
+        else if (Number(text) >= MIN_MEASURE) onChange(Number(text))
       }}
       onBlur={() => setRaw(null)}
     />
-  )
-}
-
-/** Chỉ lưu khi link đọc được hoặc ô đã xoá trắng; gõ dở thì giữ link cũ. */
-function PlaylistInput({
-  value,
-  onChange,
-}: {
-  value: string
-  onChange: (link: string | undefined) => void
-}) {
-  /** đang gõ dở; null = hiện đúng link đã lưu */
-  const [raw, setRaw] = useState<string | null>(null)
-  const bad = Boolean(raw?.trim()) && !playlistLinks(raw)
-  return (
-    <>
-      <div className="field">
-        <label htmlFor="s-playlist">Link playlist Spotify</label>
-        <input
-          id="s-playlist"
-          type="url"
-          inputMode="url"
-          autoComplete="off"
-          placeholder="https://open.spotify.com/playlist/…"
-          value={raw ?? value}
-          aria-invalid={bad || undefined}
-          aria-describedby="s-playlist-hint"
-          onChange={(e) => {
-            const text = e.target.value
-            setRaw(text)
-            const links = playlistLinks(text)
-            if (links) onChange(links.web)
-            else if (!text.trim()) onChange(undefined)
-          }}
-          onBlur={() => {
-            if (!bad) setRaw(null)
-          }}
-        />
-      </div>
-      <p id="s-playlist-hint" className={`ws-hint${bad ? ' warn' : ''}`}>
-        {bad
-          ? 'Đây không phải link playlist Spotify.'
-          : value.startsWith('https://spotify.link/')
-            ? 'Link rút gọn chỉ mở được playlist. Muốn bấm là phát thì dán link dạng open.spotify.com.'
-            : value
-              ? 'Biểu tượng Spotify ở góc phải trang buổi tập dùng playlist này.'
-              : 'Trong Spotify, mở playlist, bấm Chia sẻ rồi Sao chép liên kết và dán vào đây.'}
-      </p>
-    </>
   )
 }
 

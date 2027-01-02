@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { exportJSON } from './storage'
 
-const URI = 'spotify:playlist:37i9dQZF1DX76Wlfdnj7AP'
+const ID = '37i9dQZF1DX76Wlfdnj7AP'
+const URI = `spotify:playlist:${ID}`
 const CLIENT = 'a'.repeat(32)
 const TOKEN = 'nutrition-tracker-spotify'
 
@@ -62,7 +63,7 @@ describe('phát playlist', () => {
     reply('GET /player', {}, { body: player(true) })
     reply('GET /player/devices', { body: { devices: [device('Computer', true), device('Smartphone')] } })
     reply('PUT /player/play?device_id=Smartphone', {})
-    expect(await s.playPlaylist(URI, true, fast)).toBe('started')
+    expect(await s.playPlaylist(ID, true, fast)).toBe('started')
     expect(calls).toContain(`PUT /player/play?device_id=Smartphone {"context_uri":"${URI}"}`)
   })
 
@@ -70,17 +71,17 @@ describe('phát playlist', () => {
     const s = await connected()
     reply('GET /player', { body: player(true, URI, device('Computer', true)) })
     reply('GET /player/devices', { body: { devices: [device('Computer', true)] } })
-    await expect(s.playPlaylist(URI, true, fast)).rejects.toMatchObject({ problem: 'asleep' })
+    await expect(s.playPlaylist(ID, true, fast)).rejects.toMatchObject({ problem: 'asleep' })
     expect(calls.some((c) => c.startsWith('PUT'))).toBe(false)
   })
 
   it('đang phát playlist này thì để yên, đang tạm dừng thì phát tiếp từ chỗ dừng', async () => {
     const s = await connected()
     reply('GET /player', { body: player(true) })
-    expect(await s.playPlaylist(URI, true, fast)).toBe('already')
+    expect(await s.playPlaylist(ID, true, fast)).toBe('already')
     reply('GET /player', { body: player(false) }, { body: player(true) })
     reply('PUT /player/play', {})
-    expect(await s.playPlaylist(URI, true, fast)).toBe('started')
+    expect(await s.playPlaylist(ID, true, fast)).toBe('started')
     expect(calls.at(-2)).toBe('PUT /player/play')
   })
 
@@ -89,9 +90,9 @@ describe('phát playlist', () => {
     reply('GET /player', { body: player(true, 'spotify:album:x') })
     reply('GET /player/devices', { body: { devices: [device('Smartphone', true)] } })
     reply('PUT /player/play?device_id=Smartphone', {})
-    expect(await s.playPlaylist(URI, true, { ...fast, keepOther: true })).toBe('already')
+    expect(await s.playPlaylist(ID, true, { ...fast, keepOther: true })).toBe('already')
     expect(calls).toHaveLength(1)
-    expect(await s.playPlaylist(URI, true, fast)).toBe('started')
+    expect(await s.playPlaylist(ID, true, fast)).toBe('started')
   })
 
   it('Spotify nhận lệnh mà không phát thật thì coi là đang ngủ', async () => {
@@ -99,7 +100,7 @@ describe('phát playlist', () => {
     reply('GET /player', {})
     reply('GET /player/devices', { body: { devices: [device('Smartphone')] } })
     reply('PUT /player/play?device_id=Smartphone', {})
-    await expect(s.playPlaylist(URI, true, fast)).rejects.toMatchObject({ problem: 'asleep' })
+    await expect(s.playPlaylist(ID, true, fast)).rejects.toMatchObject({ problem: 'asleep' })
   })
 
   it('phân biệt thiếu Premium, mất mạng và bị từ chối', async () => {
@@ -111,7 +112,77 @@ describe('phát playlist', () => {
       problem: 'refused',
       message: 'User not registered',
     })
-    await expect(s.nextTrack()).rejects.toMatchObject({ problem: 'offline' })
+    await expect(s.resumeMusic()).rejects.toMatchObject({ problem: 'offline' })
+  })
+})
+
+describe('bài tủ và trạng thái đang phát', () => {
+  it('ô một bài thì bật lặp lại; không bật được cũng không sao', async () => {
+    const s = await connected()
+    reply('GET /player', {}, { body: player(true) })
+    reply('GET /player/devices', { body: { devices: [device('Smartphone')] } })
+    reply('PUT /player/play?device_id=Smartphone', {})
+    reply('PUT /player/repeat?state=context', { status: 403, body: {} })
+    expect(await s.playPlaylist(ID, true, { ...fast, repeat: true })).toBe('started')
+    expect(calls.at(-1)).toBe('PUT /player/repeat?state=context')
+  })
+
+  it('đổi playlist: đợi Spotify báo đúng playlist mới rồi mới coi là xong', async () => {
+    const s = await connected()
+    const old = { body: player(true, 'spotify:playlist:cu') }
+    reply('GET /player', old, old, old, { body: player(true) })
+    reply('GET /player/devices', { body: { devices: [device('Smartphone', true)] } })
+    reply('PUT /player/play?device_id=Smartphone', {})
+    await s.playPlaylist(ID, true, fast)
+    expect(s.isContext(s.spotifyStore.get().now, ID)).toBe(true)
+  })
+
+  it('tạm dừng xong, câu trả lời cũ tới muộn không bật lại nút', async () => {
+    const s = await connected()
+    reply('GET /player', { body: player(true) })
+    reply('PUT /player/pause', {})
+    await s.nowPlaying()
+    expect(s.spotifyStore.get()).toMatchObject({ heard: true, now: { playing: true } })
+    const late = s.nowPlaying()
+    await s.pauseMusic()
+    await late
+    expect(s.spotifyStore.get().now?.playing).toBe(false)
+  })
+})
+
+describe('danh sách playlist', () => {
+  const page = (n: number, next: string | null) => ({
+    body: { items: [{ id: `p${n}`, name: `P${n}` }, null, { id: `q${n}`, name: ' ' }], next },
+  })
+
+  it('lấy đủ các trang, thêm playlist tập chưa lưu, nhớ trên máy tới khi ngắt kết nối', async () => {
+    const s = await connected()
+    reply('GET /playlists?limit=50&offset=0', page(1, 'tiếp'))
+    reply('GET /playlists?limit=50&offset=50', page(2, null))
+    reply(`GET https://api.spotify.com/v1/playlists/${ID}?fields=name`, { body: { name: 'Gym' } })
+    await s.loadPlaylists(ID)
+    expect(s.spotifyStore.get().lists).toEqual([
+      { id: ID, name: 'Gym' },
+      { id: 'p1', name: 'P1' },
+      { id: 'q1', name: 'Không tên' },
+      { id: 'p2', name: 'P2' },
+      { id: 'q2', name: 'Không tên' },
+    ])
+    vi.resetModules()
+    const again = await import('./spotify')
+    expect(again.spotifyStore.get().lists).toHaveLength(5)
+    again.disconnectSpotify()
+    expect(again.spotifyStore.get().lists).toBeNull()
+    expect(localStorage.length).toBe(0)
+  })
+
+  it('token của bản trước thiếu quyền xem playlist, làm mới cũng không tự có', async () => {
+    const s = await connected(0)
+    expect(s.spotifyStore.get()).toMatchObject({ connected: true, canList: false })
+    reply('POST /api/token', { body: { access_token: 'A2', expires_in: 3600 } })
+    reply('PUT /player/pause', {})
+    await s.pauseMusic()
+    expect(s.spotifyStore.get().canList).toBe(false)
   })
 })
 
@@ -162,7 +233,12 @@ describe('đăng nhập', () => {
     expect(s.finishLogin()).toBe(true)
     expect(location.search).toBe('')
     await settle()
-    expect(s.spotifyStore.get()).toMatchObject({ connected: true, busy: false, notice: null })
+    expect(s.spotifyStore.get()).toMatchObject({
+      connected: true,
+      canList: true,
+      busy: false,
+      notice: null,
+    })
   })
 
   it('sai state, bị huỷ, hay ?code= của bên khác thì không đổi token', async () => {

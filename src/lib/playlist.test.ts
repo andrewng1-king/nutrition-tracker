@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { playlistLinks } from './playlist'
+import { arrange, playlistId } from './playlist'
 import { emptyData, readAppData } from './readData'
 
 const ID = '37i9dQZF1DX76Wlfdnj7AP'
-const links = { app: `spotify:playlist:${ID}`, web: `https://open.spotify.com/playlist/${ID}` }
 
 describe('link playlist Spotify', () => {
   it('đọc mọi kiểu link Spotify cho chép', () => {
@@ -14,13 +13,8 @@ describe('link playlist Spotify', () => {
       `https://open.spotify.com/user/someone/playlist/${ID}`,
       `spotify:playlist:${ID}`,
     ]) {
-      expect(playlistLinks(raw)).toEqual(links)
+      expect(playlistId(raw)).toBe(ID)
     }
-  })
-
-  it('link rút gọn thì giữ nguyên link', () => {
-    const short = 'https://spotify.link/AbC123xyz'
-    expect(playlistLinks(short)).toEqual({ app: short, web: short })
   })
 
   it('không phải playlist Spotify thì bỏ', () => {
@@ -28,19 +22,33 @@ describe('link playlist Spotify', () => {
       undefined,
       42,
       '',
-      'nhạc tập',
+      'https://spotify.link/AbC123xyz',
       `https://open.spotify.com/track/${ID}`,
       `https://open.spotify.com/playlist/${ID}xx`,
       `https://open.spotify.com.evil.com/playlist/${ID}`,
       `javascript:alert(1)//open.spotify.com/playlist/${ID}`,
     ]) {
-      expect(playlistLinks(raw)).toBeNull()
+      expect(playlistId(raw)).toBeNull()
     }
   })
 
-  it('link đã lưu còn nguyên sau khi đọc lại từ backup hoặc Supabase', () => {
+  it('lựa chọn còn nguyên sau khi đọc lại từ backup hoặc Supabase', () => {
     const data = emptyData()
-    data.settings.playlist = links.web
-    expect(readAppData(JSON.parse(JSON.stringify(data))).settings.playlist).toBe(links.web)
+    data.settings.songPlaylist = ID
+    expect(readAppData(JSON.parse(JSON.stringify(data))).settings.songPlaylist).toBe(ID)
+  })
+})
+
+describe('xếp ô', () => {
+  const lists = ['a', 'b', 'c'].map((id) => ({ id, name: id }))
+  const ids = (song?: string, workout: string | null = null) => {
+    const r = arrange(lists, song, workout)
+    return [r.song?.id, r.rest.map((l) => l.id).join('')]
+  }
+  it('bài tủ ra ô lớn, playlist tập lên đầu, không ô nào lặp hay mất', () => {
+    expect(ids()).toEqual([undefined, 'abc'])
+    expect(ids('b', 'c')).toEqual(['b', 'ca'])
+    expect(ids('c', 'c')).toEqual(['c', 'ab'])
+    expect(ids('đã xoá', null)).toEqual([undefined, 'abc'])
   })
 })

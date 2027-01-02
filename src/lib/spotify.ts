@@ -1,3 +1,5 @@
+import { playlistUri, type Playlist } from './playlist'
+
 /**
  * Điều khiển nhạc qua Spotify Web API, đăng nhập kiểu PKCE: không cần server, không có
  * client secret. Spotify vẫn là bên phát nhạc, app chỉ ra lệnh — nên Spotify phải đang mở
@@ -7,10 +9,13 @@
  * hay Supabase. Client ID thì công khai nên nằm trong cài đặt như bình thường.
  */
 const TOKEN_KEY = 'nutrition-tracker-spotify'
+const LISTS_KEY = 'nutrition-tracker-spotify-lists'
 const LOGIN_KEY = 'nutrition-tracker-spotify-login'
 const ACCOUNTS = 'https://accounts.spotify.com'
-const API = 'https://api.spotify.com/v1/me/player'
-const SCOPES = 'user-read-playback-state user-modify-playback-state'
+const API = 'https://api.spotify.com/v1'
+const PLAYER = '/me/player'
+const LIST_SCOPE = 'playlist-read-private'
+const SCOPES = `user-read-playback-state user-modify-playback-state ${LIST_SCOPE} playlist-read-collaborative`
 /** Tiền tố của `state`, để không nhận nhầm ?code= của bên khác. */
 const STATE = 'spotify-'
 const TIMEOUT_MS = 8000
@@ -32,6 +37,8 @@ interface Token {
   access: string
   refresh: string
   expiresAt: number
+  /** quyền đã được cho; token của bản trước không có quyền xem playlist */
+  scope?: string
 }
 
 export interface Device {
@@ -76,11 +83,26 @@ export const isClientId = (v: unknown): v is string =>
 /** Trạng thái cho giao diện; `notice` là kết quả của lần đăng nhập vừa xong. */
 export interface SpotifyState {
   connected: boolean
+  /** đã được phép xem danh sách playlist */
+  canList: boolean
   busy: boolean
   notice: string | null
+  /** null = chưa tải lần nào */
+  lists: Playlist[] | null
+  now: NowPlaying | null
+  /** đã có nhạc phát từ lúc mở app: thanh nhạc trong buổi tập chỉ hiện khi đó */
+  heard: boolean
 }
 
-let state: SpotifyState = { connected: readToken() !== null, busy: false, notice: null }
+let state: SpotifyState = {
+  connected: readToken() !== null,
+  canList: canList(readToken()),
+  busy: false,
+  notice: null,
+  lists: readToken() && readJson<Playlist[]>(LISTS_KEY),
+  now: null,
+  heard: false,
+}
 const listeners = new Set<() => void>()
 
 function setState(patch: Partial<SpotifyState>) {
@@ -103,14 +125,25 @@ function readToken(): Token | null {
   return t && typeof t.refresh === 'string' && isClientId(t.clientId) ? t : null
 }
 
+function canList(t: Token | null): boolean {
+  return t?.scope?.split(' ').includes(LIST_SCOPE) ?? false
+}
+
 function saveToken(token: Token | null) {
   writeJson(TOKEN_KEY, token)
-  setState({ connected: token !== null })
+  setState({
+    connected: token !== null,
+    canList: canList(token),
+    ...(token ? {} : { now: null, heard: false }),
+  })
 }
+
+export const connectedClientId = () => readToken()?.clientId
 
 export function disconnectSpotify() {
   saveToken(null)
-  setState({ notice: null })
+  writeJson(LISTS_KEY, null)
+  setState({ notice: null, lists: null })
 }
 
 // ---------------- đăng nhập ----------------
@@ -198,7 +231,7 @@ async function send(url: string, init: RequestInit): Promise<Response> {
 async function requestToken(
   clientId: string,
   params: Record<string, string>,
-  oldRefresh = '',
+  old: { refresh: string; scope?: string } = { refresh: '', scope: SCOPES },
 ): Promise<Token> {
   const res = await send(`${ACCOUNTS}/api/token`, {
     method: 'POST',
@@ -207,12 +240,19 @@ async function requestToken(
   // Chỉ 4xx mới là đăng nhập hỏng; Spotify đang trục trặc thì giữ token lại.
   if (res.status >= 500 || res.status === 429) throw new SpotifyError('offline')
   if (!res.ok) throw new SpotifyError('login')
-  const t = (await res.json()) as { access_token: string; refresh_token?: string; expires_in: number }
+  const t = (await res.json()) as {
+    access_token: string
+    refresh_token?: string
+    expires_in: number
+    scope?: string
+  }
   return {
     clientId,
     access: t.access_token,
     // Spotify không phải lần nào cũng đổi refresh token
-    refresh: t.refresh_token ?? oldRefresh,
+    refresh: t.refresh_token ?? old.refresh,
+    // không nhắc tới quyền nghĩa là đúng như đã xin
+    scope: t.scope ?? old.scope,
     expiresAt: Date.now() + t.expires_in * 1000,
   }
 }
@@ -228,7 +268,7 @@ function refreshAccess(): Promise<string> {
       const next = await requestToken(
         old.clientId,
         { grant_type: 'refresh_token', refresh_token: old.refresh },
-        old.refresh,
+        old,
       )
       saveToken(next)
       return next.access
@@ -247,9 +287,9 @@ function refreshAccess(): Promise<string> {
   return refreshing
 }
 
-// ---------------- lệnh phát nhạc ----------------
+// ---------------- gọi API ----------------
 
-async function call(method: string, path = '', body?: unknown): Promise<unknown> {
+async function call(method: string, path: string, body?: unknown): Promise<unknown> {
   const request = (access: string) =>
     send(API + path, {
       method,
@@ -276,8 +316,53 @@ async function call(method: string, path = '', body?: unknown): Promise<unknown>
   throw new SpotifyError('refused', data?.error?.message ?? `lỗi ${res.status}`)
 }
 
+// ---------------- danh sách playlist ----------------
+
+const PAGE = 50
+const MAX_PLAYLISTS = 200
+
+/**
+ * Tải playlist của tài khoản, giữ một bản trên máy để lần sau mở tab là thấy ngay.
+ * `include`: playlist phải có mặt dù người dùng chưa lưu nó vào thư viện.
+ */
+export async function loadPlaylists(include: string | null): Promise<void> {
+  const lists: Playlist[] = []
+  for (let offset = 0; offset < MAX_PLAYLISTS; offset += PAGE) {
+    const page = (await call('GET', `/me/playlists?limit=${PAGE}&offset=${offset}`)) as {
+      items?: ({ id?: string; name?: string } | null)[]
+      next?: string | null
+    } | null
+    for (const p of page?.items ?? []) {
+      if (p?.id && !lists.some((l) => l.id === p.id)) {
+        lists.push({ id: p.id, name: p.name?.trim() || 'Không tên' })
+      }
+    }
+    if (!page?.next) break
+  }
+  if (include && !lists.some((l) => l.id === include)) {
+    const p = (await call('GET', `/playlists/${include}?fields=name`).catch(() => null)) as {
+      name?: string
+    } | null
+    lists.unshift({ id: include, name: p?.name || 'Playlist tập' })
+  }
+  writeJson(LISTS_KEY, lists)
+  setState({ lists })
+}
+
+// ---------------- lệnh phát nhạc ----------------
+
+/** Tăng sau mỗi lệnh: câu trả lời hỏi từ trước lệnh đó đã cũ, không được vẽ đè lên. */
+let epoch = 0
+
 export async function nowPlaying(): Promise<NowPlaying | null> {
-  const p = (await call('GET')) as {
+  const asked = epoch
+  const now = await fetchNow()
+  if (asked === epoch) setState({ now, heard: now ? state.heard || now.playing : false })
+  return now
+}
+
+async function fetchNow(): Promise<NowPlaying | null> {
+  const p = (await call('GET', PLAYER)) as {
     is_playing?: boolean
     item?: { name?: string; artists?: { name: string }[] } | null
     context?: { uri?: string } | null
@@ -293,9 +378,25 @@ export async function nowPlaying(): Promise<NowPlaying | null> {
   }
 }
 
-export const pauseMusic = () => call('PUT', '/pause')
-export const resumeMusic = () => call('PUT', '/play')
-export const nextTrack = () => call('POST', '/next')
+async function command(method: string, path: string, body?: unknown) {
+  epoch++
+  await call(method, PLAYER + path, body)
+  epoch++
+}
+
+const markPlaying = (playing: boolean) => {
+  if (state.now) setState({ now: { ...state.now, playing } })
+}
+
+export async function pauseMusic() {
+  await command('PUT', '/pause')
+  markPlaying(false)
+}
+
+export async function resumeMusic() {
+  await command('PUT', '/play')
+  markPlaying(true)
+}
 
 /**
  * Máy sẽ phát nhạc. Trên điện thoại chỉ nhận điện thoại: đang ở phòng gym mà máy tính
@@ -313,6 +414,13 @@ export function pickDevice(devices: Device[], phone: boolean): Device | null {
   )
 }
 
+/** Nhạc đang ở trên máy này, không phải máy tính hay loa ở nhà. */
+export const isHere = (now: NowPlaying | null, phone: boolean) =>
+  Boolean(now?.device && pickDevice([now.device], phone))
+
+export const isContext = (now: NowPlaying | null, id: string) =>
+  Boolean(now?.context.endsWith(`:playlist:${id}`))
+
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 /**
@@ -320,33 +428,41 @@ const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms))
  * dừng ở playlist này thì phát tiếp từ chỗ dừng chứ không quay về bài đầu.
  *
  * `keepOther`: có nhạc gì đang phát trên máy thì để yên — dùng lúc quay lại từ Spotify,
- * khi người dùng có thể đã tự chọn nhạc khác.
+ * khi người dùng có thể đã tự chọn nhạc khác. `repeat`: hết thì quay lại từ đầu, cho playlist
+ * chỉ có một bài.
  */
 export async function playPlaylist(
-  uri: string,
+  id: string,
   phone: boolean,
-  { keepOther = false, pollMs = 600 } = {},
+  { keepOther = false, repeat = false, pollMs = 600 } = {},
 ): Promise<'started' | 'already'> {
   const now = await nowPlaying()
-  const here = Boolean(now?.device && pickDevice([now.device], phone))
-  const same = here && now?.context.endsWith(uri.replace('spotify:', ':'))
+  const here = isHere(now, phone)
+  const same = here && isContext(now, id)
   if (here && now?.playing && (same || keepOther)) return 'already'
 
   if (same) {
     await resumeMusic()
   } else {
-    const { devices = [] } = ((await call('GET', '/devices')) ?? {}) as { devices?: Device[] }
+    const { devices = [] } = ((await call('GET', `${PLAYER}/devices`)) ?? {}) as { devices?: Device[] }
     const device = pickDevice(devices, phone)
     if (!device) throw new SpotifyError('asleep')
-    await call('PUT', `/play?device_id=${encodeURIComponent(device.id!)}`, { context_uri: uri })
+    await command('PUT', `/play?device_id=${encodeURIComponent(device.id!)}`, {
+      context_uri: playlistUri(id),
+    })
   }
 
   // iPhone đã cho Spotify ngủ thì lệnh vẫn có thể báo "nhận" mà không có tiếng: hỏi lại cho chắc.
+  let playing = false
   for (let i = 0; i < 5; i++) {
     await sleep(pollMs)
     // mất mạng lúc hỏi lại thì coi như lệnh đã chạy
     const after = await nowPlaying().catch(() => 'unknown' as const)
-    if (after === 'unknown' || after?.playing) return 'started'
+    playing = after === 'unknown' || after?.playing === true
+    // vừa đổi playlist thì Spotify còn báo playlist cũ một lúc
+    if (after === 'unknown' || (after?.playing && isContext(after, id))) break
   }
-  throw new SpotifyError('asleep')
+  if (!playing) throw new SpotifyError('asleep')
+  if (repeat) await command('PUT', '/repeat?state=context').catch(() => {})
+  return 'started'
 }
