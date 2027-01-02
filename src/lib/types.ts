@@ -220,6 +220,8 @@ export interface Settings {
   playlist?: string
   /** mã playlist ở ô lớn của tab Spotify: thường là playlist chỉ có một bài */
   songPlaylist?: string
+  /** mã playlist theo thứ tự tự xếp; không có = theo Spotify, playlist tập lên đầu */
+  playlistOrder?: string[]
   /** Client ID (công khai) của app Spotify tự đăng ký; token thì nằm riêng, xem lib/spotify.ts */
   spotifyClientId?: string
 }

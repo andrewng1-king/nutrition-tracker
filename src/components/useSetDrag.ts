@@ -36,10 +36,13 @@ interface Gesture {
 export function useSetDrag({
   onLift,
   onMove,
+  holdMs = HOLD_MS,
 }: {
   /** gọi lúc nhấc dòng — đóng công cụ đang mở để chiều cao các dòng đứng yên */
   onLift: () => void
   onMove: (from: number, to: number) => void
+  /** 0 cho tay cầm chỉ dùng để kéo: chạm vào là nhấc luôn */
+  holdMs?: number
 }) {
   const [drag, setDragState] = useState<SetDragState | null>(null)
   // Bản sao để đọc lúc thả tay — gọi onMove trong updater của setState sẽ bị
@@ -106,7 +109,7 @@ export function useSetDrag({
         onLift()
         navigator.vibrate?.(12)
         setDrag({ from: i, over: i, dy: 0 })
-      }, HOLD_MS)
+      }, holdMs)
       gesture.current = g
     },
     onPointerMove: (e: React.PointerEvent<HTMLElement>) => {

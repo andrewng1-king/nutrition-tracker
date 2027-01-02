@@ -108,6 +108,7 @@ Mỗi playlist một ô: bấm là phát, bấm nữa là dừng. Cần Spotify 
 - **Ô lớn** là bài tủ, chọn ở nút góc phải. Nó phát một playlist và lặp lại,
   có tiến độ bài và nút phát lại từ đầu; đĩa quay khi nhạc đang chạy. Spotify không cho app khác
   phát thẳng file nhạc riêng, nên muốn nghe file đó thì tạo playlist chỉ có bài ấy rồi chọn playlist.
+- **Thứ tự playlist** cũng ở nút góc phải: kéo để đổi chỗ, hoặc xếp A–Z.
 - **Trong buổi tập** thanh tab bị che, nên khi có nhạc thì đáy trang có thêm một thanh để dừng / phát tiếp.
 - Spotify phải đang mở hoặc chạy nền trên điện thoại; đang ngủ thì app đưa sang Spotify, quay lại là
   nhạc tự phát. Chỉ phát trên điện thoại đang cầm, không bật nhầm máy tính hay loa ở nhà.

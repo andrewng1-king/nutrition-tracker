@@ -261,6 +261,15 @@ export function IconSpotify({ className }: Props) {
   )
 }
 
+/** Tay cầm để kéo đổi chỗ. */
+export function IconGrip({ className }: Props) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M5 9h14M5 15h14" />
+    </svg>
+  )
+}
+
 /** Đồng hồ quay ngược: phát lại từ đầu. */
 export function IconRestart({ className }: Props) {
   return (
