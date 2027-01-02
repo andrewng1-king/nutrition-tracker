@@ -237,3 +237,19 @@ export function IconPullUp({ className }: Props) {
     </svg>
   )
 }
+
+export function IconShare({ className }: Props) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M12 15V3M7.5 7.2 12 2.8l4.5 4.4M5 12v7.5h14V12" />
+    </svg>
+  )
+}
+
+export function IconDownload({ className }: Props) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M12 4v11M7.5 11l4.5 4.4 4.5-4.4M5 19.5h14" />
+    </svg>
+  )
+}

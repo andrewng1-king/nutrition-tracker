@@ -9,6 +9,15 @@
 /* Chữ số to trên bảng Hôm nay: kiểu hẹp và đậm để con số bốn chữ số phủ hết màn. */
 @import '@fontsource/barlow-condensed/500.css';
 @import '@fontsource/barlow-condensed/700.css';
+/* Chỉ dùng trên thẻ chia sẻ. Thẻ viết tiếng Anh; phần tiếng Việt là cho tên bài tự đặt. */
+@import '@fontsource/league-gothic/latin-400.css';
+@import '@fontsource/league-gothic/vietnamese-400.css';
+@import '@fontsource/jetbrains-mono/latin-500.css';
+@import '@fontsource/jetbrains-mono/latin-700.css';
+@import '@fontsource/jetbrains-mono/latin-800.css';
+@import '@fontsource/jetbrains-mono/vietnamese-700.css';
+@import '@fontsource/unbounded/latin-500.css';
+@import '@fontsource/unbounded/latin-800.css';
 
 /* Nền đen sâu là chủ đạo. Lime chỉ dùng cho nút hành động chính, chỉ báo đang
    chọn và dữ liệu trên biểu đồ — không tô kín mảng lớn, không đổ gradient chữ. */
@@ -3588,4 +3597,298 @@ input[type='number']::-webkit-inner-spin-button {
     --pad: 18px;
     --card-pad: 20px;
   }
+}
+
+/* ---------- chia sẻ: chọn kiểu thẻ ---------- */
+
+.share-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.share-open .ico,
+.share-foot .ico {
+  width: 21px;
+  height: 21px;
+  stroke-width: 2.2;
+}
+
+.today-body .btn.share-open {
+  min-height: 52px;
+  margin-top: 20px;
+  border: none;
+  border-radius: 12px;
+  background: #262b25;
+  font-weight: 600;
+}
+
+/* Có tới ba nút một hàng: bớt lề để không nút nào phải xuống dòng */
+.sb-foot .share-open {
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.sb-foot .share-open ~ .sb-btn {
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+/* Màn hẹp thì bỏ hình, giữ chữ */
+@media (max-width: 374px) {
+  .sb-foot .share-open .ico {
+    display: none;
+  }
+  .sb-foot .share-open ~ .sb-btn {
+    padding: 0 12px;
+  }
+}
+
+.page-body:has(> .share) {
+  display: flex;
+  flex-direction: column;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.share {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.share-stage {
+  position: relative;
+  flex: 1 0 220px;
+  margin: 14px 0 8px;
+  /* vuốt ngang là đổi kiểu, kéo dọc vẫn cuộn trang */
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.share-stage[data-photo] {
+  touch-action: none;
+  cursor: grab;
+}
+
+.share-stage canvas {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 16px;
+}
+
+/* Ô caro là dấu hiệu quen của nền trong suốt; không có trong ảnh xuất ra */
+.share canvas[data-clear] {
+  background: repeating-conic-gradient(#5a6058 0% 25%, #474c45 0% 50%) 0 0 / 22px 22px;
+}
+
+.share-photo {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--tone-ink);
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.share-msg {
+  position: absolute;
+  inset: auto 0 12px;
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.share-msg span {
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--tone-ink);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.share-tabs {
+  flex: none;
+  display: flex;
+  margin: 0 calc(-1 * var(--pad));
+  padding: 0 8px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.share-tabs button {
+  flex: 1;
+  min-height: 46px;
+  border-bottom: 3px solid transparent;
+  color: var(--quiet);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.share-tabs [aria-pressed='true'] {
+  border-color: var(--tone);
+  color: #ffffff;
+}
+
+.share-panel {
+  flex: none;
+  min-height: 132px;
+  display: flex;
+  align-items: center;
+}
+
+.share-styles {
+  display: flex;
+  gap: 4px;
+  width: calc(100% + 2 * var(--pad));
+  margin: 0 calc(-1 * var(--pad));
+  padding: 8px var(--pad);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.share-styles button {
+  flex: none;
+  width: 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  color: var(--quiet);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.share-styles canvas,
+.share-styles i {
+  width: 64px;
+  height: 80px;
+  border-radius: 9px;
+  box-shadow: 0 0 0 1px #2c322b;
+}
+
+.share-styles [aria-pressed='true'] {
+  color: #ffffff;
+}
+
+.share-styles [aria-pressed='true'] :is(canvas, i) {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 5px var(--tone);
+}
+
+.share-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 0;
+}
+
+.share-row .chip {
+  gap: 7px;
+  min-height: 48px;
+  font-weight: 600;
+}
+
+.share-row .chip .ico {
+  width: 17px;
+  height: 17px;
+}
+
+.share-color {
+  width: 50px;
+  height: 50px;
+  margin: 0 3px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #3a4138;
+}
+
+.share-color i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+
+.share-color[data-clear] {
+  background: repeating-conic-gradient(#d4d8d2 0% 25%, #8b918a 0% 50%) 0 0 / 16px 16px;
+}
+
+.share-color[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 3px var(--bg),
+    0 0 0 5px #ffffff;
+}
+
+.share-row.wide {
+  flex-wrap: nowrap;
+}
+
+.share-size {
+  flex: 1;
+  min-height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 2px #3a4138;
+  text-align: left;
+}
+
+.share-size[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--tone);
+}
+
+.share-size i {
+  width: 27px;
+  height: 48px;
+  border-radius: 4px;
+  background: var(--tone);
+}
+
+.share-size i[data-format='post'] {
+  width: 36px;
+  height: 45px;
+}
+
+.share-size span {
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+.share-size b {
+  display: block;
+  color: #ffffff;
+  font-size: 16px;
+}
+
+.share-foot {
+  display: flex;
+  gap: 10px;
+  padding: 4px var(--pad) 14px;
+}
+
+.share-foot .sb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-size: 16px;
 }
