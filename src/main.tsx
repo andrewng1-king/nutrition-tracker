@@ -8,7 +8,7 @@ import { initSync } from './lib/sync'
 
 initSync()
 applyAppIcon(readAppIcon())
-// Vừa từ trang đồng ý của Spotify về thì mở lại đúng Cài đặt, nơi đã bấm kết nối.
+// Vừa từ trang đồng ý của Spotify về thì mở lại đúng tab Spotify, nơi đã bấm kết nối.
 const fromSpotify = finishLogin()
 
 /**
@@ -30,6 +30,6 @@ if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App openSettings={fromSpotify} />
+    <App firstTab={fromSpotify ? 'music' : 'today'} />
   </StrictMode>,
 )

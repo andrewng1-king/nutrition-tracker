@@ -4,8 +4,8 @@ import { shiftDate } from '../lib/format'
 import { fullDate, type WeekDay } from '../lib/today'
 import { IconChevron, IconSettings } from './icons'
 
-/** Loại ngày, mỗi loại một màu nền: nhìn màu là biết hôm nay tập gì. */
-export type Tone = 'gym' | 'run' | 'calisthenic' | 'rest'
+/** Loại ngày, mỗi loại một màu nền: nhìn màu là biết hôm nay tập gì. 'music' là tab Spotify. */
+export type Tone = 'gym' | 'run' | 'calisthenic' | 'rest' | 'music'
 
 /** Bề ngang từng ký tự của Barlow Condensed 700, tính theo cỡ chữ. */
 const charWidth = (c: string) =>

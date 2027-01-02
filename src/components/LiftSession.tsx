@@ -63,9 +63,9 @@ import { ExerciseForm } from './ExerciseForm'
 import { FinishSession } from './FinishSession'
 import { GroupFilter, NO_FILTER, matchesFilter } from './GroupFilter'
 import { IconArrowDown, IconCheck, IconTrash, IconX } from './icons'
+import { MusicBar, useMusicBar } from './MusicBar'
 import { LastNote, NoteField } from './Note'
 import { Page } from './Page'
-import { PlaylistButton } from './PlaylistButton'
 import { RestBar } from './RestBar'
 import { ScoreNumber } from './Scoreboard'
 import { Stepper } from './Stepper'
@@ -115,8 +115,15 @@ export function LiftSession({
   const rest = useRest()
   // Ghi bù buổi cũ thì không cần giữ màn sáng.
   useWakeLock(date === dateKey())
-  // Đồng hồ nghỉ dính đáy mọi trang của buổi tập — đổi sang bài khác vẫn thấy.
-  const restBar = rest ? <RestBar /> : null
+  const music = useMusicBar()
+  // Nhạc và đồng hồ nghỉ dính đáy mọi trang của buổi tập — đổi sang bài khác vẫn thấy.
+  const dock =
+    music || rest ? (
+      <>
+        {music && <MusicBar />}
+        {rest && <RestBar />}
+      </>
+    ) : null
 
   // Trang gym chỉ hiện bài gym, trang calisthenic chỉ hiện bài thể trọng.
   const inMode = (exerciseId: string) => exById.get(exerciseId)?.mode === mode
@@ -176,20 +183,17 @@ export function LiftSession({
       <Page
         title={ex.name}
         onBack={toSession}
-        footer={restBar}
+        footer={dock}
         tone={mode}
         action={
-          <>
-            {canSwap && (
-              <button
-                className="sb-btn small"
-                onClick={() => setView({ kind: 'swap', exerciseId: ex.id })}
-              >
-                Đổi bài
-              </button>
-            )}
-            <PlaylistButton playlist={data.settings.playlist} />
-          </>
+          canSwap && (
+            <button
+              className="sb-btn small"
+              onClick={() => setView({ kind: 'swap', exerciseId: ex.id })}
+            >
+              Đổi bài
+            </button>
+          )
         }
       >
         <SetEditor
@@ -218,7 +222,7 @@ export function LiftSession({
       <Page
         title="Đổi bài"
         onBack={() => setView({ kind: 'edit', exerciseId: ex.id })}
-        footer={restBar}
+        footer={dock}
         tone={mode}
       >
         <SwapView
@@ -317,7 +321,6 @@ export function LiftSession({
       title={date === dateKey() ? title : `${title}, ${dayLabel(date)}`}
       onBack={onClose}
       tone={mode}
-      action={<PlaylistButton playlist={data.settings.playlist} />}
       board={
         fresh ? undefined : (
           <section className="sb" data-tone={mode}>
@@ -331,7 +334,7 @@ export function LiftSession({
       }
       footer={
         <>
-          {restBar}
+          {dock}
           <div className="ws-foot">
             {next ? (
               <button

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { draftStore, type DraftMap } from './draft'
 import { store } from './storage'
+import { nowPlaying, spotifyStore, type NowPlaying, type SpotifyState } from './spotify'
 import { syncStore, type SyncState } from './sync'
 import type { AppData } from './types'
 
@@ -14,6 +15,36 @@ export function useDrafts(): DraftMap {
 
 export function useSync(): SyncState {
   return useSyncExternalStore(syncStore.subscribe, syncStore.get, syncStore.get)
+}
+
+export function useSpotify(): SpotifyState {
+  return useSyncExternalStore(spotifyStore.subscribe, spotifyStore.get, spotifyStore.get)
+}
+
+export const isPhone = () => window.matchMedia('(pointer: coarse)').matches
+
+const ASK_EVERY_MS = 10_000
+
+/**
+ * Nhạc đang phát. Người dùng có thể dừng từ tai nghe hay từ app Spotify, nên khi màn còn
+ * mở thì hỏi lại đều đều, và hỏi ngay lúc quay lại app.
+ */
+export function useNowPlaying(): NowPlaying | null {
+  const { connected, now } = useSpotify()
+  useEffect(() => {
+    if (!connected) return
+    const ask = () => {
+      if (document.visibilityState === 'visible') nowPlaying().catch(() => {})
+    }
+    ask()
+    const id = setInterval(ask, ASK_EVERY_MS)
+    document.addEventListener('visibilitychange', ask)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', ask)
+    }
+  }, [connected])
+  return now
 }
 
 /** Đọc một lựa chọn đã nhớ trên máy; chưa có, lạ hoặc không đọc được thì dùng mặc định. */

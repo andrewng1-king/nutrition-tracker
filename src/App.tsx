@@ -1,5 +1,5 @@
 import { useCallback, useState, type ComponentType } from 'react'
-import { IconCloud, IconHistory, IconLift, IconProfile, IconToday } from './components/icons'
+import { IconCloud, IconHistory, IconLift, IconSpotify, IconToday } from './components/icons'
 import { Popup } from './components/Popup'
 import { StorageNotice } from './components/StorageNotice'
 import { BOOT_AT, clearDraftsBefore, draftsBefore, type LiftDraft } from './lib/draft'
@@ -8,26 +8,26 @@ import { useDrafts, useSync } from './lib/hooks'
 import { dateKey } from './lib/dates'
 import { downloadBackup } from './lib/storage'
 import { resolveFirstSync } from './lib/sync'
-import { Body } from './screens/Body'
 import { History } from './screens/History'
+import { Music } from './screens/Music'
 import { Settings } from './screens/Settings'
 import { Today } from './screens/Today'
 import { Training } from './screens/Training'
 
-type Tab = 'today' | 'training' | 'history' | 'body'
+type Tab = 'today' | 'training' | 'history' | 'music'
 
 const TABS: [Tab, ComponentType<{ className?: string }>, string][] = [
   ['today', IconToday, 'Hôm nay'],
   ['training', IconLift, 'Bài tập'],
   ['history', IconHistory, 'Lịch sử'],
-  ['body', IconProfile, 'Cơ thể'],
+  ['music', IconSpotify, 'Spotify'],
 ]
 
-export default function App({ openSettings = false }: { openSettings?: boolean }) {
-  const [tab, setTab] = useState<Tab>('today')
+export default function App({ firstTab = 'today' }: { firstTab?: Tab }) {
+  const [tab, setTab] = useState<Tab>(firstTab)
   const [date, setDate] = useState(dateKey())
   const [resume, setResume] = useState<LiftDraft | null>(null)
-  const [settings, setSettings] = useState(openSettings)
+  const [settings, setSettings] = useState(false)
   const [resumeAsked, setResumeAsked] = useState(false)
   const drafts = useDrafts()
   const sync = useSync()
@@ -51,7 +51,7 @@ export default function App({ openSettings = false }: { openSettings?: boolean }
         <Training onOpenDay={openDay} resume={resume} onResumed={clearResume} />
       )}
       {tab === 'history' && <History onOpenDay={openDay} />}
-      {tab === 'body' && <Body />}
+      {tab === 'music' && <Music />}
 
       {settings && (
         <Settings

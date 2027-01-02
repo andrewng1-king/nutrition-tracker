@@ -61,7 +61,7 @@ src/
   lib/setRows.ts         dòng nhập set: tick, set chờ lưu, dựng từ log / kế hoạch / lần trước
   lib/draft.ts           bản nháp ô nhập set, sống qua lúc app bị tắt
   lib/rest.ts            đồng hồ nghỉ giữa set
-  lib/playlist.ts        đọc link playlist Spotify
+  lib/playlist.ts        đọc link và xếp ô playlist Spotify
   lib/spotify.ts         đăng nhập Spotify và lệnh phát nhạc
   lib/readData.ts        đọc & kiểm tra dữ liệu từ máy, backup, Supabase
   lib/persistence.ts     ghi localStorage, báo khi không lưu / không đọc được
@@ -69,7 +69,7 @@ src/
   lib/syncCore.ts        phần logic thuần của đồng bộ (gộp ngày, giải xung đột)
   lib/format.ts          định dạng tiếng Việt, tìm kiếm không dấu
   components/            sheet, popup, buổi tập, biểu đồ, icon
-  screens/               Today, Training, History, Body, Settings (mở từ góc phải màn Hôm nay)
+  screens/               Today, Training, History, Music, Settings (mở từ góc phải màn Hôm nay)
 supabase/migrations/     SQL tạo bảng + RLS, chạy trong Supabase SQL Editor
 ```
 
@@ -101,12 +101,20 @@ Cùng kiểu bảng điểm với Hôm nay, mỗi loại một màu: gym, calist
   chỉ đi bộ). Ngày tập hai loại thì chia đôi ô.
 - Bấm một ô hoặc một dòng để mở ngày đó ở màn Hôm nay.
 
-## Màn Cơ thể
+## Màn Spotify
 
-- **Con số to** là vòng eo lần đo gần nhất, chưa đo eo bao giờ thì là cân nặng.
-- **Số đo hôm nay**: số mờ là lần đo trước, bấm ± để chỉnh từ đó hoặc bấm vào số để gõ. Chỉ lưu khi
-  bấm **Lưu số đo**; ô còn mờ là chưa đo. Lưu cân nặng thì cân nặng trong **Cài đặt** đổi theo.
-- **Hai đường** vòng eo và cân nặng trong 30 hoặc 90 ngày, chạm vào để đọc từng lần đo.
+Mỗi playlist một ô: bấm là phát, bấm nữa là dừng. Cần Spotify Premium.
+
+- **Ô lớn** là bài tủ, chọn ở nút góc phải. Nó phát một playlist và lặp lại. Spotify không cho app khác
+  phát thẳng file nhạc riêng, nên muốn nghe file đó thì tạo playlist chỉ có bài ấy rồi chọn playlist.
+- **Trong buổi tập** thanh tab bị che, nên khi có nhạc thì đáy trang có thêm một thanh để dừng / phát tiếp.
+- Spotify phải đang mở hoặc chạy nền trên điện thoại; đang ngủ thì app đưa sang Spotify, quay lại là
+  nhạc tự phát. Chỉ phát trên điện thoại đang cầm, không bật nhầm máy tính hay loa ở nhà.
+- **Kết nối**: các bước nằm ngay trên màn này. Tạo một app ở Spotify Dashboard, khai Redirect URI là địa
+  chỉ của app này, rồi dán Client ID. Đăng nhập theo PKCE nên không có secret. Token và danh sách playlist
+  chỉ nằm trên máy, không vào file backup hay Supabase; Spotify bắt kết nối lại sau 6 tháng.
+
+Màn Cơ thể đã bỏ. Số đo cũ vẫn còn trong dữ liệu; vòng eo và cân nặng nhập ở **Cài đặt**.
 
 ## Xoá bài không tập nữa
 
@@ -138,20 +146,6 @@ bên cạnh từ set đầu tiên.
   vòng lime đánh dấu kỷ lục mới, chạm một điểm để xem set của buổi đó.
 - **Bản nháp**: số đang gõ dở được lưu ngay trên máy (và đồng bộ nếu đã đăng nhập). App bị tắt
   giữa buổi thì lần mở sau hỏi *"Bạn đang tập dở …, tiếp tục không?"*.
-
-## Nhạc tập
-
-Dán link một playlist ở **Cài đặt → Nhạc tập** thì góc phải trang buổi tập và trang từng bài có biểu
-tượng Spotify.
-
-- **Chưa kết nối**: bấm là mở playlist trong app Spotify, tự bấm phát ở đó.
-- **Đã kết nối** (cần Premium): bấm là phát. Đang phát thì bấm lần nữa để tạm dừng hoặc qua bài.
-  Spotify phải đang mở hoặc chạy nền trên điện thoại; đang ngủ thì app đưa sang Spotify, quay lại
-  là nhạc tự phát. Chỉ phát trên điện thoại đang cầm, không bật nhầm máy tính hay loa ở nhà.
-
-Cách kết nối nằm ngay trong Cài đặt: tạo một app ở Spotify Dashboard, khai Redirect URI là địa chỉ
-của app này, rồi dán Client ID. Đăng nhập theo PKCE nên không có secret. Token chỉ nằm trên máy, không
-vào file backup hay Supabase, nên mỗi máy kết nối một lần; Spotify bắt kết nối lại sau 6 tháng.
 
 ## Buổi chạy bộ
 

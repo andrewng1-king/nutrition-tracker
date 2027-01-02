@@ -216,8 +216,10 @@ export interface Settings {
   runDayWeekdays: number[]
   /** số buổi muốn tập mỗi tuần — màn Hôm nay đếm theo số này */
   weeklyGoal: number
-  /** link playlist Spotify nghe lúc tập; đọc qua `playlistLinks` ở lib/playlist.ts */
+  /** link playlist tập dán từ bản trước; tab Spotify xếp nó lên đầu lưới */
   playlist?: string
+  /** mã playlist ở ô lớn của tab Spotify: thường là playlist chỉ có một bài */
+  songPlaylist?: string
   /** Client ID (công khai) của app Spotify tự đăng ký; token thì nằm riêng, xem lib/spotify.ts */
   spotifyClientId?: string
 }

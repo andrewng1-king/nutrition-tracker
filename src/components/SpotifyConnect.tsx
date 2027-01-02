@@ -1,40 +1,20 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useState } from 'react'
+import { useSpotify } from '../lib/hooks'
+import { connectedClientId, isClientId, loginUrl, redirectUri } from '../lib/spotify'
 import { setSettings } from '../lib/storage'
-import {
-  disconnectSpotify,
-  isClientId,
-  loginUrl,
-  redirectUri,
-  spotifyStore,
-} from '../lib/spotify'
 
-/** Kết nối tài khoản Spotify để nút nhạc phát thẳng, nằm trong mục Nhạc tập ở Cài đặt. */
+/** Kết nối tài khoản Spotify lần đầu, hiện ở tab Spotify khi chưa kết nối. */
 export function SpotifyConnect({ clientId }: { clientId?: string }) {
-  const spotify = useSyncExternalStore(spotifyStore.subscribe, spotifyStore.get)
+  const spotify = useSpotify()
   const [id, setId] = useState(clientId ?? '')
   const [copied, setCopied] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const bad = id !== '' && !isClientId(id)
   const message = error ?? spotify.notice
 
-  if (spotify.connected) {
-    return (
-      <>
-        <p className="sb-ex">Đã kết nối Spotify</p>
-        <p className="ws-hint">
-          Bấm biểu tượng Spotify ở trang buổi tập là phát playlist. Đang phát thì bấm lần nữa để
-          tạm dừng hoặc qua bài. Spotify bắt kết nối lại sau mỗi 6 tháng.
-        </p>
-        <button className="sb-btn" onClick={disconnectSpotify}>
-          Ngắt kết nối Spotify
-        </button>
-      </>
-    )
-  }
-
   return (
     <>
-      <p className="sb-ex">Bấm là phát luôn (cần Premium)</p>
+      <p className="sb-ex">Kết nối để bấm là phát (cần Premium)</p>
       <ol className="set-steps">
         <li>
           Mở{' '}
@@ -80,7 +60,7 @@ export function SpotifyConnect({ clientId }: { clientId?: string }) {
       {bad && <p className="ws-hint warn">Client ID có đúng 32 ký tự, gồm số và chữ a–f.</p>}
       <button
         className="sb-btn main"
-        data-tone="gym"
+        data-tone="music"
         disabled={!isClientId(id) || spotify.busy}
         onClick={() => {
           setError(null)
@@ -95,6 +75,36 @@ export function SpotifyConnect({ clientId }: { clientId?: string }) {
       {message && (
         <p className="ws-hint warn" role="alert">
           {message}
+        </p>
+      )}
+    </>
+  )
+}
+
+/** Kết nối từ bản trước chỉ được ra lệnh phát, chưa được xem danh sách playlist. */
+export function SpotifyReconnect() {
+  const { notice, busy } = useSpotify()
+  return (
+    <>
+      <p className="sb-ex">Cần thêm một quyền</p>
+      <p className="ws-hint">
+        Để hiện playlist của bạn ở đây, Spotify cần bạn đồng ý cho app xem danh sách đó. Chỉ làm
+        một lần.
+      </p>
+      <button
+        className="sb-btn main"
+        data-tone="music"
+        disabled={busy}
+        onClick={() => {
+          const id = connectedClientId()
+          if (id) void loginUrl(id).then((url) => location.assign(url))
+        }}
+      >
+        {busy ? 'Đang kết nối…' : 'Cho xem playlist'}
+      </button>
+      {notice && (
+        <p className="ws-hint warn" role="alert">
+          {notice}
         </p>
       )}
     </>
