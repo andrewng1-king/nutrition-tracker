@@ -2,9 +2,11 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import './index.css'
+import { applyAppIcon, readAppIcon } from './lib/appIcon'
 import { initSync } from './lib/sync'
 
 initSync()
+applyAppIcon(readAppIcon())
 
 /**
  * `registerType: 'autoUpdate'` cho service worker mới giành quyền ngay, nhưng lần

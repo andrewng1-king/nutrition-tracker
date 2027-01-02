@@ -26,6 +26,10 @@ App là PWA. Deploy `dist/` lên bất kỳ static host nào (Vercel, Netlify, G
 `npx serve dist` trong mạng LAN), mở bằng trình duyệt điện thoại rồi **Add to Home Screen**.
 Sau đó chạy offline được, không cần mạng để log.
 
+**Cài đặt → Icon app** đổi icon giữa lime và đen, nhớ riêng từng máy. Icon trên tab đổi ngay; icon đã
+nằm trên màn hình chính thì hệ điều hành giữ từ lúc cài. Trên iPhone phải thêm lại vào màn hình
+chính, và bản thêm lại **bắt đầu trống**: tải backup hoặc đăng nhập đồng bộ trước khi xoá icon cũ.
+
 ## Dữ liệu
 
 Dữ liệu nằm trong `localStorage` của trình duyệt và app chạy được hoàn toàn offline. Khi đã

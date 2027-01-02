@@ -16,6 +16,16 @@ export function useSync(): SyncState {
   return useSyncExternalStore(syncStore.subscribe, syncStore.get, syncStore.get)
 }
 
+/** Đọc một lựa chọn đã nhớ trên máy; chưa có, lạ hoặc không đọc được thì dùng mặc định. */
+export function readPref<T extends string>(key: string, fallback: T, allowed: readonly T[]): T {
+  try {
+    const saved = localStorage.getItem(`nt-pref:${key}`)
+    return saved && (allowed as readonly string[]).includes(saved) ? (saved as T) : fallback
+  } catch {
+    return fallback
+  }
+}
+
 /**
  * Lựa chọn hiển thị nhớ trên máy này (kiểu biểu đồ, khung thời gian…). Chỉ là
  * tiện lợi: localStorage không đọc được thì dùng mặc định, không báo lỗi.
@@ -25,14 +35,7 @@ export function usePref<T extends string>(
   fallback: T,
   allowed: readonly T[],
 ): [T, (value: T) => void] {
-  const [value, setValue] = useState<T>(() => {
-    try {
-      const saved = localStorage.getItem(`nt-pref:${key}`)
-      return saved && (allowed as readonly string[]).includes(saved) ? (saved as T) : fallback
-    } catch {
-      return fallback
-    }
-  })
+  const [value, setValue] = useState<T>(() => readPref(key, fallback, allowed))
   const set = (next: T) => {
     setValue(next)
     try {
