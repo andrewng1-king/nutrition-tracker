@@ -8,6 +8,7 @@ import {
   IconTurbo,
 } from '../components/icons'
 import { LiftSession } from '../components/LiftSession'
+import { Roll, useOpening } from '../components/Opening'
 import { RunSheet } from '../components/RunSheet'
 import { ScoreFoot, Scoreboard, useTone, type Tone } from '../components/Scoreboard'
 import { SessionReview } from '../components/SessionReview'
@@ -288,9 +289,9 @@ function LiftBoard({
                   <span className="sb-ex">{r.ex.name}</span>
                   <span className="sb-sub">{setsNote(r)}</span>
                 </th>
-                <td className="sb-last">{r.last ? shortLoad(r.ex, r.last) : 'mới'}</td>
+                <td className="sb-last"><Roll>{r.last ? shortLoad(r.ex, r.last) : 'mới'}</Roll></td>
                 <td className="sb-now" data-dim={isDim(r, state) || undefined}>
-                  {r.now ? shortLoad(r.ex, r.now) : 'đặt mốc'}
+                  <Roll>{r.now ? shortLoad(r.ex, r.now) : 'đặt mốc'}</Roll>
                 </td>
                 {state !== 'todo' && (
                   <td className="sb-mark" data-dim={isDim(r, state) || undefined}>
@@ -307,7 +308,9 @@ function LiftBoard({
               <b>Đi bộ dốc</b>
               <span>{walkLabel(day.walk)}</span>
             </span>
-            <span className="sb-other-num">{n(day.walk.burnKcal)} kcal</span>
+            <span className="sb-other-num">
+              <Roll>{`${n(day.walk.burnKcal)} kcal`}</Roll>
+            </span>
           </div>
         )}
         {others}
@@ -427,12 +430,14 @@ function RunBoard({
                       {weekday(d)} {shortDate(d)}
                     </span>
                   </th>
-                  <td className="sb-last">{n(run.distanceKm, 1)} km</td>
                   <td className="sb-last">
-                    {run.durationSec > 0 ? formatDuration(run.durationSec) : '–'}
+                    <Roll>{`${n(run.distanceKm, 1)} km`}</Roll>
+                  </td>
+                  <td className="sb-last">
+                    <Roll>{run.durationSec > 0 ? formatDuration(run.durationSec) : '–'}</Roll>
                   </td>
                   <td className="sb-now" data-dim={i > 0 || undefined}>
-                    {run.durationSec > 0 ? formatPace(paceSecPerKm(run)) : '–'}
+                    <Roll>{run.durationSec > 0 ? formatPace(paceSecPerKm(run)) : '–'}</Roll>
                   </td>
                 </tr>
               ))}
@@ -531,6 +536,7 @@ function RestBoard({ data, date, past, exById, head, open }: BoardProps) {
     .slice(0, REST_ROWS)
   const longest = groups[0]?.days ?? 0
   const scale = Math.min(BAR_MAX_DAYS, Math.max(BAR_MIN_DAYS, longest))
+  const bars = useOpening<HTMLUListElement>('stretch', 'i')
 
   return (
     <>
@@ -546,13 +552,13 @@ function RestBoard({ data, date, past, exById, head, open }: BoardProps) {
         <div className="rest-totals">
           <p>
             <b>
-              {kg(totals.kg)} <span>kg</span>
+              <Roll>{kg(totals.kg)}</Roll> <span>kg</span>
             </b>
             tạ đã nâng trong tuần
           </p>
           <p>
             <b>
-              {n(totals.km, 1)} <span>km</span>
+              <Roll>{n(totals.km, 1)}</Roll> <span>km</span>
             </b>
             đã chạy
           </p>
@@ -560,12 +566,14 @@ function RestBoard({ data, date, past, exById, head, open }: BoardProps) {
         {groups.length > 0 && (
           <>
             <h2 className="switch-label">Số ngày từ lần tập cuối</h2>
-            <ul className="rest-groups">
+            <ul className="rest-groups" ref={bars}>
               {groups.map(({ g, days }) => (
                 <li key={g} data-hot={days === longest || undefined}>
                   <span>{LIFT_GROUP_LABELS[g]}</span>
                   <i style={{ width: `${Math.min(1, days / scale) * 100}%` }} />
-                  <span>{days} ngày</span>
+                  <span>
+                    <Roll>{`${days} ngày`}</Roll>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -608,7 +616,9 @@ function OtherActs({
             <span>{run ? `${n(run.distanceKm, 1)} km` : 'Chưa nhập'}</span>
           </span>
           {run && run.durationSec > 0 && (
-            <span className="sb-other-num">{formatPace(paceSecPerKm(run))} /km</span>
+            <span className="sb-other-num">
+              <Roll>{`${formatPace(paceSecPerKm(run))} /km`}</Roll>
+            </span>
           )}
           <IconChevron className="ico right" />
         </button>
@@ -630,7 +640,11 @@ function OtherActs({
               : 'Chưa tập'}
           </span>
         </span>
-        {s.volume > 0 && <span className="sb-other-num">{kg(s.volume)} kg</span>}
+        {s.volume > 0 && (
+          <span className="sb-other-num">
+            <Roll>{`${kg(s.volume)} kg`}</Roll>
+          </span>
+        )}
         <IconChevron className="ico right" />
       </button>
     )

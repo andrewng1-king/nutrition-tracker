@@ -3,6 +3,7 @@ import { dateKey } from '../lib/dates'
 import { shiftDate } from '../lib/format'
 import { fullDate, type WeekDay } from '../lib/today'
 import { IconChevron, IconSettings } from './icons'
+import { Roll } from './Opening'
 
 /** Loại ngày, mỗi loại một màu nền: nhìn màu là biết hôm nay tập gì. 'music' là tab Spotify. */
 export type Tone = 'gym' | 'run' | 'calisthenic' | 'rest' | 'music'
@@ -25,7 +26,10 @@ export function useTone(tone: Tone) {
   }, [tone])
 }
 
-/** Con số thật to. Số dài (12.400 kg) tự thu lại cho vừa bề ngang thay vì tràn khỏi màn. */
+/**
+ * Con số thật to. Số dài (12.400 kg) tự thu lại cho vừa bề ngang thay vì tràn khỏi màn.
+ * Mở màn thì số quay, trừ khi nó đếm set.
+ */
 export function ScoreNumber({ value, unit }: { value: string; unit: string }) {
   const em = textWidth(value) + textWidth(unit) * UNIT + 0.1
   return (
@@ -34,7 +38,7 @@ export function ScoreNumber({ value, unit }: { value: string; unit: string }) {
       data-comma={value.includes(',') || undefined}
       style={{ '--em': em } as CSSProperties}
     >
-      {value}
+      <Roll still={unit === 'set'}>{value}</Roll>
       <span className="sb-unit">{unit}</span>
     </p>
   )

@@ -36,6 +36,7 @@ import { walkLabel } from '../lib/walk'
 import { IconCheck } from './icons'
 import { NoteField } from './Note'
 import { Popup } from './Popup'
+import { Roll, useOpening } from './Opening'
 import { ScoreNumber } from './Scoreboard'
 
 /** 'start' = không có gì phải hỏi, dọn dẹp rồi quay luôn */
@@ -334,7 +335,7 @@ export function SessionSummary({
                   <div className="between">
                     <span className="sb-ex">{ex.name}</span>
                     <span className="fin-num">
-                      {n(Math.round(entryVolume(ex, e, bodyKg)))}
+                      <Roll>{n(Math.round(entryVolume(ex, e, bodyKg)))}</Roll>
                       <small>kg</small>
                     </span>
                   </div>
@@ -352,7 +353,7 @@ export function SessionSummary({
             <div className="between">
               <span className="sb-sub">{walkLabel(walk)}</span>
               <span className="fin-num">
-                {n(walk.burnKcal)}
+                <Roll>{n(walk.burnKcal)}</Roll>
                 <small>kcal</small>
               </span>
             </div>
@@ -366,8 +367,10 @@ export function SessionSummary({
               <div key={p.ex.id} className="between">
                 <span className="sb-ex">{p.ex.name}</span>
                 <span className="fin-num">
-                  <small className="up">+{n(p.best - p.prior, 1)}</small>
-                  {n(p.best, 1)}
+                  <small className="up">
+                    <Roll>{`+${n(p.best - p.prior, 1)}`}</Roll>
+                  </small>
+                  <Roll>{n(p.best, 1)}</Roll>
                   <small>kg</small>
                 </span>
               </div>
@@ -409,9 +412,10 @@ function GroupRow({
   onToggle: () => void
 }) {
   const width = max > 0 ? (g.volume / max) * 100 : 0
+  const bar = useOpening<HTMLButtonElement>('stretch', '.group-bar > span')
   return (
     <>
-      <button className="group-row" aria-expanded={open} onClick={onToggle}>
+      <button className="group-row" ref={bar} aria-expanded={open} onClick={onToggle}>
         <span className="truncate">{LIFT_GROUP_LABELS[g.group]}</span>
         <span className="group-bar">
           <span style={{ display: 'flex', width: `${width}%` }}>
@@ -427,7 +431,7 @@ function GroupRow({
           </span>
         </span>
         <span className="fin-num">
-          {volumeShort(g.volume)}
+          <Roll>{volumeShort(g.volume)}</Roll>
           <small>kg</small>
         </span>
       </button>

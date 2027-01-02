@@ -2,7 +2,6 @@ import {
   Fragment,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -35,6 +34,7 @@ import {
 } from '../lib/volume'
 import { Delta } from './Delta'
 import { IconChartBar, IconChartCompare, IconChartLine } from './icons'
+import { CountUp, Roll, useOpening } from './Opening'
 import { TrainBoard, usePeriod } from './TrainBoard'
 
 /**
@@ -232,11 +232,12 @@ function Volume({
           {empty ? (
             <p className="today-hint">{EMPTY[period]}</p>
           ) : chart === 'bar' ? (
-            <Bars buckets={buckets} series={series} totalOf={totalOf} />
+            <Bars key={period} buckets={buckets} series={series} totalOf={totalOf} />
           ) : chart === 'line' ? (
-            <Lines buckets={buckets} series={shown} />
+            <Lines key={period} buckets={buckets} series={shown} />
           ) : (
             <Compare
+              key={period}
               series={series}
               current={totals.current}
               previous={totals.previous}
@@ -263,7 +264,9 @@ function Volume({
                     <>
                       <i className="swatch" style={{ background: s.color }} />
                       {s.label}
-                      <b>{n(share)}%</b>
+                      <b>
+                        <Roll>{`${n(share)}%`}</Roll>
+                      </b>
                     </>
                   )
                   return s.group ? (
@@ -303,11 +306,11 @@ function Bars({
   const max = Math.max(...buckets.map(totalOf), 1)
   const firstCurrent = buckets.findIndex((b) => !b.ghost)
   // Nhiều cột hơn bề ngang thì biểu đồ cuộn ngang — mở ra phải thấy kỳ mới nhất.
-  const scroller = useRef<HTMLDivElement>(null)
+  const scroller = useOpening<HTMLDivElement>('rise', '.vol-bar')
   useLayoutEffect(() => {
     const el = scroller.current
     if (el) el.scrollLeft = el.scrollWidth
-  }, [buckets])
+  }, [buckets, scroller])
   return (
     <div className="vol-chart" ref={scroller}>
       {buckets.map((b, i) => (
@@ -315,7 +318,9 @@ function Bars({
           {i === firstCurrent && i > 0 && <span className="vol-split" aria-hidden="true" />}
           <div className="vol-col" data-ghost={b.ghost || undefined}>
             <div className="vol-plot">
-              <span className="bar-val">{totalOf(b) > 0 ? volumeShort(totalOf(b)) : ''}</span>
+              <span className="bar-val">
+                <Roll>{totalOf(b) > 0 ? volumeShort(totalOf(b)) : ''}</Roll>
+              </span>
               <div className="vol-bar" style={{ '--h': totalOf(b) / max } as CSSProperties}>
                 {series.map((s) =>
                   s.value(b) > 0 ? (
@@ -342,6 +347,7 @@ const ALL_LABELS = 7
  * đúng tỉ lệ (không kéo giãn) nên điểm nằm giữa đúng cột nhãn bên dưới.
  */
 function Lines({ buckets, series }: { buckets: VolBucket[]; series: Series[] }) {
+  const lines = useOpening<HTMLDivElement>('draw', 'svg')
   const count = buckets.length
   const max = Math.max(...series.flatMap((s) => buckets.map((b) => s.value(b))), 1)
   const x = (i: number) => (i + 0.5) * (LW / count)
@@ -359,7 +365,7 @@ function Lines({ buckets, series }: { buckets: VolBucket[]; series: Series[] }) 
     v > 0 && (count <= ALL_LABELS || i === count - 1 || v === max)
 
   return (
-    <div className="vol-lines">
+    <div className="vol-lines" ref={lines}>
       <svg viewBox={`0 0 ${LW} ${LH}`} role="img" aria-label="Biểu đồ đường volume">
         <line x1="0" y1={LH - 0.5} x2={LW} y2={LH - 0.5} stroke="var(--hair)" />
         {series.map((s) => {
@@ -407,7 +413,7 @@ function Lines({ buckets, series }: { buckets: VolBucket[]; series: Series[] }) 
                 textAnchor="middle"
                 data-ghost={b.ghost || undefined}
               >
-                {volumeShort(solo.value(b))}
+                <CountUp>{volumeShort(solo.value(b))}</CountUp>
               </text>
             ) : null,
           )}
@@ -440,6 +446,7 @@ function Compare({
   period: VolPeriod
   onPick?: (g: LiftGroup) => void
 }) {
+  const bars = useOpening<HTMLDivElement>('stretch', '.cmp-bars i')
   const rows = series
     .map((s) => ({ s, cur: s.value(current), prev: previous ? s.value(previous) : null }))
     .filter((r) => r.cur > 0 || (r.prev ?? 0) > 0)
@@ -448,7 +455,7 @@ function Compare({
   const sum = rows.reduce((t, r) => t + r.cur, 0)
 
   return (
-    <div className="cmp-chart">
+    <div className="cmp-chart" ref={bars}>
       {rows.map(({ s, cur, prev }) => {
         const inner = (
           <>
@@ -463,11 +470,15 @@ function Compare({
               )}
             </span>
             <span className="cmp-val">
-              <span className="num">{volumeShort(cur)}</span>
+              <span className="num">
+                <Roll>{volumeShort(cur)}</Roll>
+              </span>
               {prev !== null ? (
-                <Delta pct={pctChange(cur, prev)} />
+                <Delta pct={pctChange(cur, prev)} roll />
               ) : (
-                <span className="cmp-share">{n(sum > 0 ? (cur / sum) * 100 : 0)}%</span>
+                <span className="cmp-share">
+                  <Roll>{`${n(sum > 0 ? (cur / sum) * 100 : 0)}%`}</Roll>
+                </span>
               )}
             </span>
           </>

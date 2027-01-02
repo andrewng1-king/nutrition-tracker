@@ -65,7 +65,7 @@ export function TrainBoard({
   return (
     <section className="sb" data-tone={mode}>
       <h1 className="sb-title">{title}</h1>
-      <ScoreNumber value={value} unit={unit} />
+      <ScoreNumber key={period} value={value} unit={unit} />
       <p className="sb-note">{note}</p>
       {period && (
         <BoardPick
