@@ -56,6 +56,11 @@ export interface NowPlaying {
   /** uri của playlist / album đang phát */
   context: string
   device: Device | null
+  /** đã chạy tới đâu, tính vào lúc `askedAt`; xem `positionOf` */
+  progressMs: number
+  /** 0 = Spotify không cho biết */
+  durationMs: number
+  askedAt: number
 }
 
 // ---------------- token trên máy ----------------
@@ -364,7 +369,8 @@ export async function nowPlaying(): Promise<NowPlaying | null> {
 async function fetchNow(): Promise<NowPlaying | null> {
   const p = (await call('GET', PLAYER)) as {
     is_playing?: boolean
-    item?: { name?: string; artists?: { name: string }[] } | null
+    progress_ms?: number | null
+    item?: { name?: string; duration_ms?: number; artists?: { name: string }[] } | null
     context?: { uri?: string } | null
     device?: Device | null
   } | null
@@ -375,6 +381,9 @@ async function fetchNow(): Promise<NowPlaying | null> {
     artist: (p.item?.artists ?? []).map((a) => a.name).join(', '),
     context: p.context?.uri ?? '',
     device: p.device ?? null,
+    progressMs: p.progress_ms ?? 0,
+    durationMs: p.item?.duration_ms ?? 0,
+    askedAt: Date.now(),
   }
 }
 
@@ -384,8 +393,18 @@ async function command(method: string, path: string, body?: unknown) {
   epoch++
 }
 
-const markPlaying = (playing: boolean) => {
-  if (state.now) setState({ now: { ...state.now, playing } })
+/** Bài đang ở giây thứ mấy ngay lúc này. */
+export function positionOf(now: NowPlaying): number {
+  const at = now.progressMs + (now.playing ? Date.now() - now.askedAt : 0)
+  return Math.max(0, now.durationMs ? Math.min(at, now.durationMs) : at)
+}
+
+const markPlaying = (playing: boolean, progressMs?: number) => {
+  const { now } = state
+  if (!now) return
+  setState({
+    now: { ...now, playing, progressMs: progressMs ?? positionOf(now), askedAt: Date.now() },
+  })
 }
 
 export async function pauseMusic() {
@@ -488,4 +507,22 @@ export async function playPlaylist(
   if (!playing) throw new SpotifyError('asleep')
   if (repeat) await command('PUT', '/repeat?state=context').catch(() => {})
   return 'started'
+}
+
+/**
+ * Quay bài đang mở về giây 0 và phát. Spotify không tua được bài này (không có tài liệu nào
+ * nói file nhạc riêng tua được) thì phát lại cả playlist từ đầu.
+ */
+export async function restartSong(id: string, phone: boolean, pollMs = POLL_MS): Promise<void> {
+  try {
+    await command('PUT', '/seek?position_ms=0')
+  } catch (e) {
+    const problem = e instanceof SpotifyError ? e.problem : 'offline'
+    if (problem !== 'asleep' && problem !== 'refused') throw e
+    await playHere(phone, { context_uri: playlistUri(id), position_ms: 0 }, pollMs)
+    markPlaying(true, 0)
+    return
+  }
+  if (!state.now?.playing) await resumeMusic(phone, pollMs)
+  markPlaying(true, 0)
 }

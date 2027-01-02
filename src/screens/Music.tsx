@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { IconPause, IconPlay, IconPlus, IconSettings } from '../components/icons'
 import { Page } from '../components/Page'
 import { Popup } from '../components/Popup'
+import { SongBox } from '../components/SongBox'
 import { useTone } from '../components/Scoreboard'
 import { SpotifyConnect, SpotifyReconnect } from '../components/SpotifyConnect'
 import { isPhone, useData, useNowPlaying, useSpotify } from '../lib/hooks'
@@ -14,6 +15,7 @@ import {
   loadPlaylists,
   pauseMusic,
   playPlaylist,
+  restartSong,
   type SpotifyProblem,
 } from '../lib/spotify'
 import { setSettings } from '../lib/storage'
@@ -109,10 +111,11 @@ function Tiles({
       ? target.on && target.id === id
       : Boolean(now?.playing && isHere(now, phone) && isContext(now, id))
 
-  const play = async (list: Playlist, keepOther = false) => {
+  /** Chạy một lệnh phát, ô sáng lên ngay. Trả về lỗi nếu có. */
+  const attempt = async (list: Playlist, action: () => Promise<unknown>) => {
     setTarget({ id: list.id, on: true })
     try {
-      await playPlaylist(list.id, phone, { keepOther, repeat: list.id === song?.id })
+      await action()
       setProblem(null)
     } catch (e) {
       const error = asError(e)
@@ -122,6 +125,25 @@ function Tiles({
     } finally {
       setTarget(null)
     }
+  }
+
+  const play = (list: Playlist, keepOther = false) =>
+    attempt(list, () => playPlaylist(list.id, phone, { keepOther, repeat: list.id === song?.id }))
+
+  // Hộp thoại vẫn có link, phòng khi trình duyệt chặn việc tự mở app khác.
+  const wakeSpotify = (list: Playlist, error: SpotifyError | undefined) => {
+    if (phone && (error?.problem === 'asleep' || error?.problem === 'offline')) {
+      location.href = playlistUri(list.id)
+    }
+  }
+
+  const songNow = song && isHere(now, phone) && isContext(now, song.id) ? now : null
+  const restart = async (list: Playlist) => {
+    if (target) return
+    wakeSpotify(
+      list,
+      await (songNow ? attempt(list, () => restartSong(list.id, phone)) : play(list)),
+    )
   }
 
   const toggle = async (list: Playlist) => {
@@ -137,11 +159,7 @@ function Tiles({
       }
       return
     }
-    const error = await play(list)
-    // Hộp thoại vẫn có link, phòng khi trình duyệt chặn việc tự mở app khác.
-    if (phone && (error?.problem === 'asleep' || error?.problem === 'offline')) {
-      location.href = playlistUri(list.id)
-    }
+    wakeSpotify(list, await play(list))
   }
 
   // Spotify ngủ thì người dùng được đưa sang đó đánh thức; quay lại đây là phát luôn.
@@ -165,12 +183,12 @@ function Tiles({
     if (waitingIsOn) setProblem(null)
   }, [waitingIsOn])
 
-  const tile = (list: Playlist, big = false) => {
+  const tile = (list: Playlist) => {
     const on = isOn(list.id)
     return (
       <button
         key={list.id}
-        className={`music-tile${big ? ' big' : ''}`}
+        className="music-tile"
         data-on={on || undefined}
         aria-label={`${on ? 'Tạm dừng' : 'Phát'} ${list.name}`}
         aria-busy={target?.id === list.id || undefined}
@@ -186,7 +204,14 @@ function Tiles({
     <>
       <div className="music-grid">
         {song ? (
-          tile(song, true)
+          <SongBox
+            name={song.name}
+            on={isOn(song.id)}
+            busy={target?.id === song.id}
+            now={songNow}
+            onToggle={() => void toggle(song)}
+            onRestart={() => void restart(song)}
+          />
         ) : (
           <button className="music-tile big" onClick={onPickSong}>
             <span className="music-name">Chọn bài tủ</span>

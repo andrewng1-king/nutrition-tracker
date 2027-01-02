@@ -105,7 +105,8 @@ Cùng kiểu bảng điểm với Hôm nay, mỗi loại một màu: gym, calist
 
 Mỗi playlist một ô: bấm là phát, bấm nữa là dừng. Cần Spotify Premium.
 
-- **Ô lớn** là bài tủ, chọn ở nút góc phải. Nó phát một playlist và lặp lại. Spotify không cho app khác
+- **Ô lớn** là bài tủ, chọn ở nút góc phải. Nó phát một playlist và lặp lại,
+  có tiến độ bài và nút phát lại từ đầu; đĩa quay khi nhạc đang chạy. Spotify không cho app khác
   phát thẳng file nhạc riêng, nên muốn nghe file đó thì tạo playlist chỉ có bài ấy rồi chọn playlist.
 - **Trong buổi tập** thanh tab bị che, nên khi có nhạc thì đáy trang có thêm một thanh để dừng / phát tiếp.
 - Spotify phải đang mở hoặc chạy nền trên điện thoại; đang ngủ thì app đưa sang Spotify, quay lại là
