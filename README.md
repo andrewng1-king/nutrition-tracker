@@ -62,6 +62,7 @@ src/
   lib/draft.ts           bản nháp ô nhập set, sống qua lúc app bị tắt
   lib/rest.ts            đồng hồ nghỉ giữa set
   lib/playlist.ts        đọc link playlist Spotify
+  lib/spotify.ts         đăng nhập Spotify và lệnh phát nhạc
   lib/readData.ts        đọc & kiểm tra dữ liệu từ máy, backup, Supabase
   lib/persistence.ts     ghi localStorage, báo khi không lưu / không đọc được
   lib/sync.ts            đồng bộ Supabase + đăng nhập bằng mã email
@@ -140,9 +141,17 @@ bên cạnh từ set đầu tiên.
 
 ## Nhạc tập
 
-Dán link một playlist ở **Cài đặt → Nhạc tập** thì góc phải trang buổi tập có nút **Spotify**, bấm
-là mở thẳng playlist đó trong app Spotify. Chỉ là một đường link: không đăng nhập Spotify, không
-điều khiển nhạc từ trong app. Chưa dán link thì không có nút.
+Dán link một playlist ở **Cài đặt → Nhạc tập** thì góc phải trang buổi tập và trang từng bài có biểu
+tượng Spotify.
+
+- **Chưa kết nối**: bấm là mở playlist trong app Spotify, tự bấm phát ở đó.
+- **Đã kết nối** (cần Premium): bấm là phát. Đang phát thì bấm lần nữa để tạm dừng hoặc qua bài.
+  Spotify phải đang mở hoặc chạy nền trên điện thoại; đang ngủ thì app đưa sang Spotify, quay lại
+  là nhạc tự phát. Chỉ phát trên điện thoại đang cầm, không bật nhầm máy tính hay loa ở nhà.
+
+Cách kết nối nằm ngay trong Cài đặt: tạo một app ở Spotify Dashboard, khai Redirect URI là địa chỉ
+của app này, rồi dán Client ID. Đăng nhập theo PKCE nên không có secret. Token chỉ nằm trên máy, không
+vào file backup hay Supabase, nên mỗi máy kết nối một lần; Spotify bắt kết nối lại sau 6 tháng.
 
 ## Buổi chạy bộ
 

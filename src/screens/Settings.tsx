@@ -3,11 +3,13 @@ import { ConfirmPopup } from '../components/ConfirmPopup'
 import { DevTools } from '../components/DevTools'
 import { IconPicker } from '../components/IconPicker'
 import { Page } from '../components/Page'
+import { SpotifyConnect } from '../components/SpotifyConnect'
 import { BoardPick, ScoreNumber } from '../components/Scoreboard'
 import { dateKey } from '../lib/dates'
 import { useData, useSync } from '../lib/hooks'
 import { usableItems } from '../lib/lift'
 import { playlistLinks } from '../lib/playlist'
+import { disconnectSpotify } from '../lib/spotify'
 import {
   deleteWorkoutTemplate,
   downloadBackup,
@@ -138,6 +140,7 @@ export function Settings({ onBack, onSeeded }: { onBack: () => void; onSeeded: (
           value={s.playlist ?? ''}
           onChange={(playlist) => setSettings({ playlist })}
         />
+        {s.playlist && <SpotifyConnect clientId={s.spotifyClientId} />}
       </section>
 
       <IconPicker />
@@ -205,6 +208,7 @@ export function Settings({ onBack, onSeeded }: { onBack: () => void; onSeeded: (
           onNo={() => setAsking(null)}
           onYes={() => {
             resetAll()
+            disconnectSpotify()
             setAsking(null)
             setMessage('Đã xoá toàn bộ dữ liệu.')
           }}
@@ -278,9 +282,11 @@ function PlaylistInput({
       <p id="s-playlist-hint" className={`ws-hint${bad ? ' warn' : ''}`}>
         {bad
           ? 'Đây không phải link playlist Spotify.'
-          : value
-            ? 'Nút Spotify ở góc phải trang buổi tập mở thẳng playlist này.'
-            : 'Trong Spotify, mở playlist, bấm Chia sẻ rồi Sao chép liên kết và dán vào đây.'}
+          : value.startsWith('https://spotify.link/')
+            ? 'Link rút gọn chỉ mở được playlist. Muốn bấm là phát thì dán link dạng open.spotify.com.'
+            : value
+              ? 'Biểu tượng Spotify ở góc phải trang buổi tập dùng playlist này.'
+              : 'Trong Spotify, mở playlist, bấm Chia sẻ rồi Sao chép liên kết và dán vào đây.'}
       </p>
     </>
   )

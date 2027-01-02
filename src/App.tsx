@@ -23,11 +23,11 @@ const TABS: [Tab, ComponentType<{ className?: string }>, string][] = [
   ['body', IconProfile, 'Cơ thể'],
 ]
 
-export default function App() {
+export default function App({ openSettings = false }: { openSettings?: boolean }) {
   const [tab, setTab] = useState<Tab>('today')
   const [date, setDate] = useState(dateKey())
   const [resume, setResume] = useState<LiftDraft | null>(null)
-  const [settings, setSettings] = useState(false)
+  const [settings, setSettings] = useState(openSettings)
   const [resumeAsked, setResumeAsked] = useState(false)
   const drafts = useDrafts()
   const sync = useSync()

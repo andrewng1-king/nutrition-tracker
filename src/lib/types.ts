@@ -218,6 +218,8 @@ export interface Settings {
   weeklyGoal: number
   /** link playlist Spotify nghe lúc tập; đọc qua `playlistLinks` ở lib/playlist.ts */
   playlist?: string
+  /** Client ID (công khai) của app Spotify tự đăng ký; token thì nằm riêng, xem lib/spotify.ts */
+  spotifyClientId?: string
 }
 
 /**
