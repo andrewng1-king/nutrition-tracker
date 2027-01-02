@@ -23,7 +23,7 @@ export function MusicBar() {
   const toggle = async () => {
     setBusy(true)
     try {
-      await (now.playing ? pauseMusic() : resumeMusic())
+      await (now.playing ? pauseMusic() : resumeMusic(isPhone()))
       setFailed(false)
     } catch {
       setFailed(true)
