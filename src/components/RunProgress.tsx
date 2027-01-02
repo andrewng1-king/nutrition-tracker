@@ -5,6 +5,7 @@ import { useData } from '../lib/hooks'
 import { formatDuration, formatPace, paceSecPerKm } from '../lib/run'
 import { recentRuns, type PastRun } from '../lib/today'
 import { periodNote, periodTitle, runTotals } from '../lib/training'
+import { CountUp, Roll, useOpening } from './Opening'
 import { RunSheet } from './RunSheet'
 import { ScoreFoot } from './Scoreboard'
 import { TrainBoard, usePeriod } from './TrainBoard'
@@ -100,12 +101,14 @@ export function RunProgress({ onOpenDay }: { onOpenDay: (date: string) => void }
         <dl className="bests">
           <div>
             <dt>Pace tốt nhất</dt>
-            <dd>{bestPace > 0 ? formatPace(bestPace) : '–'}</dd>
+            <dd>
+              <Roll>{bestPace > 0 ? formatPace(bestPace) : '–'}</Roll>
+            </dd>
           </div>
           <div>
             <dt>Dài nhất</dt>
             <dd>
-              {n(Math.max(...runs.map((p) => p.run.distanceKm)), 1)}
+              <Roll>{n(Math.max(...runs.map((p) => p.run.distanceKm)), 1)}</Roll>
               <small> km</small>
             </dd>
           </div>
@@ -113,7 +116,7 @@ export function RunProgress({ onOpenDay }: { onOpenDay: (date: string) => void }
             <div>
               <dt>Đã đốt</dt>
               <dd>
-                {n(totalKcal)}
+                <Roll>{n(totalKcal)}</Roll>
                 <small> kcal</small>
               </dd>
             </div>
@@ -123,7 +126,9 @@ export function RunProgress({ onOpenDay }: { onOpenDay: (date: string) => void }
         <section>
           <div className="log-head">
             <h2>Các buổi đã chạy</h2>
-            <span>{runs.length} buổi</span>
+            <span>
+              <Roll>{`${runs.length} buổi`}</Roll>
+            </span>
           </div>
           {runs.slice(0, limit).map(({ date, run, paceSec }) => (
             <button key={date} className="log-row" onClick={() => onOpenDay(date)}>
@@ -136,12 +141,12 @@ export function RunProgress({ onOpenDay }: { onOpenDay: (date: string) => void }
               </span>
               {paceSec > 0 && (
                 <span className="log-num quiet">
-                  {formatPace(paceSec)}
+                  <Roll>{formatPace(paceSec)}</Roll>
                   <small> /km</small>
                 </span>
               )}
               <span className="log-num run-km">
-                {n(run.distanceKm, 2)}
+                <Roll>{n(run.distanceKm, 2)}</Roll>
                 <small> km</small>
               </span>
             </button>
@@ -168,6 +173,7 @@ function Trend({ points }: { points: RunPoint[] }) {
   const series = metric === 'pace' ? points.filter((p) => p.paceSec > 0) : points
   const value = (p: RunPoint) => (metric === 'pace' ? p.paceSec : p.run.distanceKm)
   const fmt = (v: number) => (metric === 'pace' ? formatPace(v) : n(v, 1))
+  const line = useOpening<HTMLDivElement>('draw', 'svg', { replay: metric })
 
   const body = () => {
     if (series.length < 2) {
@@ -192,7 +198,7 @@ function Trend({ points }: { points: RunPoint[] }) {
     const marks = x(end) - x(best) < 44 ? [end] : [best, end]
 
     return (
-      <div className="vol-lines">
+      <div className="vol-lines" ref={line}>
         <svg
           viewBox={`0 0 ${W} ${H}`}
           role="img"
@@ -208,14 +214,14 @@ function Trend({ points }: { points: RunPoint[] }) {
             strokeLinecap="round"
           />
           {marks.map((i) => (
-            <g key={i}>
+            <g key={`${metric}-${i}`}>
               <circle cx={x(i)} cy={y(values[i])} r="4" fill="var(--tone)" />
               <text
                 x={i === 0 ? 0 : i === end ? W : x(i)}
                 y={y(values[i]) - 10}
                 textAnchor={i === 0 ? 'start' : i === end ? 'end' : 'middle'}
               >
-                {fmt(values[i])}
+                <CountUp>{fmt(values[i])}</CountUp>
               </text>
             </g>
           ))}

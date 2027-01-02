@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { formatDuration } from '../lib/run'
 import { nowPlaying, positionOf, type NowPlaying } from '../lib/spotify'
 import { IconPause, IconPlay, IconRestart } from './icons'
+import { Roll, useOpening } from './Opening'
 
 /** độ mỗi mili giây: một vòng 3,6 giây */
 const SPIN = 360 / 3600
@@ -105,18 +106,29 @@ function Progress({ now }: { now: NowPlaying | null }) {
     if (ended) nowPlaying().catch(() => {})
   }, [ended])
 
+  // Spotify trả lời trễ hơn lúc mở tab: có bài rồi số và thanh mới chạy lên.
+  const known = total > 0
+  const bar = useOpening<HTMLDivElement>('scale', 'i', { replay: known })
+
   const pct = total ? Math.round((at / total) * 100) : 0
   return (
     <div
       className="song-progress"
+      ref={bar}
       role="progressbar"
       aria-label="Tiến độ bài hát"
       aria-valuenow={pct}
       aria-valuetext={total ? `${clock(at)} trên ${clock(total)}` : clock(at)}
     >
-      <p>
-        <span>{clock(at)}</span>
-        {total > 0 && <span>{clock(total)}</span>}
+      <p key={String(known)}>
+        <span>
+          <Roll>{clock(at)}</Roll>
+        </span>
+        {known && (
+          <span>
+            <Roll>{clock(total)}</Roll>
+          </span>
+        )}
       </p>
       <div>
         <i style={{ transform: `scaleX(${total ? at / total : 0})` }} />

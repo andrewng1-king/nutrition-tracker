@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ExerciseForm } from '../components/ExerciseForm'
 import { ExerciseList } from '../components/ExerciseList'
 import { LiftSession } from '../components/LiftSession'
+import { Roll } from '../components/Opening'
 import { Page } from '../components/Page'
 import { ProgressSheet } from '../components/ProgressSheet'
 import { RunProgress } from '../components/RunProgress'
@@ -219,7 +220,9 @@ function Stalled({
     <section>
       <div className="log-head">
         <h2>Đang chững lại</h2>
-        <span>{stalls.length} bài</span>
+        <span>
+          <Roll>{`${stalls.length} bài`}</Roll>
+        </span>
       </div>
       <p className="today-hint">
         Thử thêm một set, đổi khoảng rep, hoặc đổi sang bài tương tự vài tuần.
@@ -233,7 +236,7 @@ function Stalled({
             </span>
           </span>
           <span className="log-num">
-            {sessions}
+            <Roll>{String(sessions)}</Roll>
             <small> buổi chưa tăng</small>
           </span>
         </button>
@@ -266,7 +269,9 @@ function SessionHistory({ mode, onOpen }: { mode: LiftMode; onOpen: (date: strin
     <section>
       <div className="log-head">
         <h2>Các buổi đã tập</h2>
-        <span>{dates.length} buổi</span>
+        <span>
+          <Roll>{`${dates.length} buổi`}</Roll>
+        </span>
       </div>
       {dates.slice(0, limit).map((date) => {
         const day = data.days[date]
@@ -282,7 +287,7 @@ function SessionHistory({ mode, onOpen }: { mode: LiftMode; onOpen: (date: strin
               </span>
             </span>
             <span className="log-num">
-              {n(s.volume)}
+              <Roll>{n(s.volume)}</Roll>
               <small> kg</small>
             </span>
           </button>

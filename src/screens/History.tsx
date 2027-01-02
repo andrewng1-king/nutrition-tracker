@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { IconShare } from '../components/icons'
+import { Roll, useOpening } from '../components/Opening'
 import { BoardPick, ScoreNumber, useTone } from '../components/Scoreboard'
 import { ShareStudio } from '../components/ShareStudio'
 import { dateKey, parseDateKey } from '../lib/dates'
@@ -31,6 +32,13 @@ function fill(acts: Act[], angle: number): string | undefined {
     (a, i) => `${COLOR[a]} ${(i / acts.length) * 100}% ${((i + 1) / acts.length) * 100}%`,
   )
   return `linear-gradient(${angle}deg, ${stops.join(', ')})`
+}
+
+/** Màu của ô lịch phải là ảnh nền: chỉ ảnh nền mới dâng lên từ đáy ô được. */
+function cellFill(acts: Act[]): string | undefined {
+  return acts.length === 1
+    ? `linear-gradient(${COLOR[acts[0]]}, ${COLOR[acts[0]]})`
+    : fill(acts, 135)
 }
 
 /** "17 set, chạy 4,6 km, đi bộ 25 phút": những gì con số bên phải chưa nói. */
@@ -73,18 +81,19 @@ export function History({ onOpenDay }: { onOpenDay: (date: string) => void }) {
   const total = (pick: (d: HistoryDay) => number) => days.reduce((sum, d) => sum + pick(d), 0)
   const trained = days.filter((d) => d.acts.length > 0).length
   const shown = ACTS.filter(([act]) => days.some((d) => d.acts.includes(act)))
+  const cal = useOpening<HTMLDivElement>('fill', '.cal-day[data-on]', { replay: range, stagger: 70 })
 
   return (
     <div className="today plain">
       <section className="sb" data-tone="rest">
         <h1 className="sb-title">Ngày đã tập</h1>
-        <ScoreNumber value={`${trained}/${range}`} unit="ngày" />
+        <ScoreNumber key={range} value={`${trained}/${range}`} unit="ngày" />
         <p className="sb-note">{historyNote(data, Number(range), today)}</p>
         <BoardPick label="Khoảng thời gian" options={RANGES} value={range} onChange={setRange} />
       </section>
 
       <div className="today-body">
-        <div className="cal" role="group" aria-label="Lịch tập">
+        <div className="cal" ref={cal} role="group" aria-label="Lịch tập">
           {heads.map((h) => (
             <span key={h} className="cal-head" aria-hidden="true">
               {h}
@@ -100,7 +109,7 @@ export function History({ onOpenDay }: { onOpenDay: (date: string) => void }) {
                 data-on={d.acts.length > 0 || undefined}
                 aria-current={d.date === today ? 'date' : undefined}
                 aria-label={`${fullDate(d.date)}, ${d.title || 'không tập'}`}
-                style={{ background: fill(d.acts, 135) }}
+                style={{ backgroundImage: cellFill(d.acts) }}
                 onClick={() => onOpenDay(d.date)}
               >
                 {parseDateKey(d.date).getDate()}
@@ -119,7 +128,7 @@ export function History({ onOpenDay }: { onOpenDay: (date: string) => void }) {
           </ul>
         )}
 
-        <dl className="figs">
+        <dl className="figs" key={range}>
           <div>
             <dt>Set</dt>
             <dd>{n(total((d) => d.sets))}</dd>
@@ -127,14 +136,14 @@ export function History({ onOpenDay }: { onOpenDay: (date: string) => void }) {
           <div>
             <dt>Tổng tạ</dt>
             <dd>
-              {n(total((d) => d.kg))}
+              <Roll>{n(total((d) => d.kg))}</Roll>
               <small>kg</small>
             </dd>
           </div>
           <div>
             <dt>Chạy bộ</dt>
             <dd>
-              {n(total((d) => d.km), 1)}
+              <Roll>{n(total((d) => d.km), 1)}</Roll>
               <small>km</small>
             </dd>
           </div>
@@ -172,7 +181,7 @@ export function History({ onOpenDay }: { onOpenDay: (date: string) => void }) {
                 <span className="sb-sub">{describe(d)}</span>
               </span>
               <span className="log-num">
-                {value}
+                <Roll still={unit === 'set'}>{value}</Roll>
                 <small> {unit}</small>
               </span>
             </button>

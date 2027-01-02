@@ -370,6 +370,36 @@ input[type='number']::-webkit-inner-spin-button {
   white-space: nowrap;
 }
 
+/* Số quay lúc mở màn (Opening.tsx). Các số chạy qua nằm trong ::before, xếp chồng ngay trên
+   chữ số thật: trình đọc màn hình và ô chép chữ chỉ thấy đúng con số. */
+.roll-digit {
+  display: inline-block;
+  clip-path: inset(0 -0.06em);
+}
+
+/* bản chữ liền, chỉ có mặt trong lúc đo (keepKerning) */
+.roll-plain {
+  position: absolute;
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+.roll-strip {
+  position: relative;
+  display: inline-block;
+  will-change: transform;
+}
+
+.roll-strip::before {
+  content: attr(data-strip);
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  text-align: center;
+  white-space: pre;
+}
+
 .sb-unit {
   margin-left: 8px;
   font-size: 0.3em;
@@ -1543,6 +1573,8 @@ a.sb-btn {
 }
 
 .cal-day[data-on] {
+  background-repeat: no-repeat;
+  background-position: bottom;
   font-weight: 700;
   color: var(--tone-ink);
 }

@@ -15,6 +15,7 @@ import {
 import { dateKey } from '../lib/dates'
 import { GROUP_COLOR } from '../lib/muscles'
 import type { Exercise } from '../lib/types'
+import { Roll, useOpening } from './Opening'
 import { Sheet } from './Sheet'
 import { TrendChart } from './TrendChart'
 
@@ -129,6 +130,8 @@ export function ProgressSheet({ ex, onClose }: { ex: Exercise; onClose: () => vo
   const [picked, setPicked] = useState<string | null>(null)
   const selected = shown.find(({ p }) => p.date === picked) ?? shown[shown.length - 1]
 
+  const chart = useOpening<HTMLDivElement>('draw', 'svg', { replay: `${metric.key}-${range}` })
+
   if (history.length === 0) {
     return (
       <Sheet title={ex.name} onClose={onClose}>
@@ -161,7 +164,9 @@ export function ProgressSheet({ ex, onClose }: { ex: Exercise; onClose: () => vo
           <div>
             <span className="dim">{metric.title}</span>
             <div className="row" style={{ alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-              <span className="num progress-value">{metric.format(latest)}</span>
+              <span className="num progress-value">
+                <Roll>{metric.format(latest)}</Roll>
+              </span>
               {shown.length > 1 && (
                 <span
                   className="num"
@@ -172,25 +177,29 @@ export function ProgressSheet({ ex, onClose }: { ex: Exercise; onClose: () => vo
                   }}
                 >
                   {delta >= 0 ? '+' : '−'}
-                  {metric.key === 'volume'
-                    ? volumeShort(Math.abs(delta))
-                    : n(Math.abs(delta), metric.digits)}{' '}
+                  <Roll still={metric.key === 'reps'}>
+                    {metric.key === 'volume'
+                      ? volumeShort(Math.abs(delta))
+                      : n(Math.abs(delta), metric.digits)}
+                  </Roll>{' '}
                   từ {shortDate(shown[0].p.date)}
                 </span>
               )}
             </div>
           </div>
 
-          <TrendChart
-            dates={shown.map(({ p }) => p.date)}
-            values={values}
-            pr={shown.map(({ pr }) => pr)}
-            selected={shown.indexOf(selected)}
-            onSelect={(i) => setPicked(shown[i].p.date)}
-            color={color}
-            axis={metric.axis}
-            label={`${ex.name}: ${metric.title.toLowerCase()} qua ${shown.length} buổi`}
-          />
+          <div ref={chart}>
+            <TrendChart
+              dates={shown.map(({ p }) => p.date)}
+              values={values}
+              pr={shown.map(({ pr }) => pr)}
+              selected={shown.indexOf(selected)}
+              onSelect={(i) => setPicked(shown[i].p.date)}
+              color={color}
+              axis={metric.axis}
+              label={`${ex.name}: ${metric.title.toLowerCase()} qua ${shown.length} buổi`}
+            />
+          </div>
 
           <div className="row" style={{ gap: 14, flexWrap: 'wrap' }}>
             <span className="dim row" style={{ gap: 6 }}>
@@ -274,7 +283,9 @@ export function ProgressSheet({ ex, onClose }: { ex: Exercise; onClose: () => vo
 function MiniStat({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <b>{value}</b>
+      <b>
+        <Roll still={label === 'set'}>{value}</Roll>
+      </b>
       <span className="sb-sub">{label}</span>
     </div>
   )
