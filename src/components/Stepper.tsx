@@ -22,6 +22,7 @@ export function Stepper({
   label,
   integer,
   unit,
+  from,
 }: {
   value: string
   onChange: (value: string) => void
@@ -31,10 +32,14 @@ export function Stepper({
   integer?: boolean
   /** đơn vị in nhỏ cạnh con số ("kg", "rep") */
   unit?: string
+  /** ô đang trống: hiện mờ số này và bấm ± thì tính từ đây, không phải từ 0 */
+  from?: number
 }) {
   const valueRef = useRef(value)
   valueRef.current = value
   const timers = useRef<{ delay?: ReturnType<typeof setTimeout>; every?: ReturnType<typeof setInterval> }>({})
+
+  const hint = from === undefined ? '0' : kgInput(from)
 
   const stop = () => {
     clearTimeout(timers.current.delay)
@@ -43,7 +48,8 @@ export function Stepper({
   useEffect(() => stop, [])
 
   const bump = (dir: 1 | -1) => {
-    const next = stepValue(parseKg(valueRef.current), step, dir)
+    const now = valueRef.current.trim() === '' ? (from ?? 0) : parseKg(valueRef.current)
+    const next = stepValue(now, step, dir)
     const text = integer ? String(Math.round(next)) : kgInput(next)
     valueRef.current = text
     onChange(text)
@@ -81,11 +87,11 @@ export function Stepper({
       {/* --em: ô số rộng đúng bằng chữ số, để đơn vị đứng sát ngay cạnh */}
       <label
         className="stepper-field"
-        style={{ '--em': textWidth(value || '0') } as CSSProperties}
+        style={{ '--em': textWidth(value || hint) } as CSSProperties}
       >
         <input
           inputMode={integer ? 'numeric' : 'decimal'}
-          placeholder="0"
+          placeholder={hint}
           aria-label={label}
           value={value}
           onChange={(e) => onChange(e.target.value)}

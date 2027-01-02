@@ -1,117 +1,174 @@
-import { useMemo, useState } from 'react'
-import { dayTypesFor } from '../lib/dayTypes'
-import { dayLabel, lastNDays, n } from '../lib/format'
+import { useMemo, useState, type CSSProperties } from 'react'
+import { BoardPick, ScoreNumber, useTone } from '../components/Scoreboard'
+import { dateKey, parseDateKey } from '../lib/dates'
+import { dayLabel, lastNDays, n, weekday } from '../lib/format'
+import { calendarCells, historyDays, historyNote, type Act, type HistoryDay } from '../lib/history'
 import { useData } from '../lib/hooks'
-import { summarize, volumeShort } from '../lib/lift'
-import { exerciseMap, getDay } from '../lib/storage'
-import type { AppData, DayType } from '../lib/types'
+import { exerciseMap } from '../lib/storage'
+import { fullDate } from '../lib/today'
 
-interface DayStat {
-  date: string
-  types: DayType[]
-  sets: number
-  volume: number
-  km: number
-  walkMin: number
-  /** kcal từ chạy và đi bộ dốc — buổi tạ không ước tính kcal */
-  kcal: number
-  trained: boolean
+type Range = '7' | '30'
+
+const RANGES: [Range, string][] = [
+  ['7', '7 ngày'],
+  ['30', '30 ngày'],
+]
+
+const ACTS: [Act, string, string][] = [
+  ['gym', 'Gym', 'var(--tone-gym)'],
+  ['calisthenic', 'Calisthenic', 'var(--tone-calisthenic)'],
+  ['run', 'Chạy bộ', 'var(--tone-run)'],
+  ['walk', 'Đi bộ', 'var(--tone-rest)'],
+]
+const COLOR = Object.fromEntries(ACTS.map(([act, , color]) => [act, color])) as Record<Act, string>
+
+/** Một loại thì một màu, ngày tập hai loại thì chia đôi ô. */
+function fill(acts: Act[], angle: number): string | undefined {
+  if (acts.length < 2) return acts[0] && COLOR[acts[0]]
+  const stops = acts.map(
+    (a, i) => `${COLOR[a]} ${(i / acts.length) * 100}% ${((i + 1) / acts.length) * 100}%`,
+  )
+  return `linear-gradient(${angle}deg, ${stops.join(', ')})`
 }
 
-function buildStats(dates: string[], data: AppData): DayStat[] {
-  const exById = exerciseMap(data)
-  return dates.map((date) => {
-    const day = getDay(date, data)
-    const lifts = summarize(day.lifts ?? [], exById, data.settings.weightKg)
-    const km = day.run?.distanceKm ?? 0
-    const walkMin = day.walk?.minutes ?? 0
-    return {
-      date,
-      types: dayTypesFor(date, data.settings, day),
-      sets: lifts.sets,
-      volume: lifts.volume,
-      km,
-      walkMin,
-      kcal: (day.run?.burnKcal ?? 0) + (day.walk?.burnKcal ?? 0),
-      trained: lifts.sets > 0 || km > 0 || walkMin > 0,
-    }
-  })
+/** "17 set, chạy 4,6 km, đi bộ 25 phút": những gì con số bên phải chưa nói. */
+function describe(d: HistoryDay): string {
+  const parts = [dayLabel(d.date)]
+  if (d.sets > 0) parts.push(`${d.sets} set`)
+  if (d.km > 0 && d.kg > 0) parts.push(`chạy ${n(d.km, 1)} km`)
+  if (d.walkMin > 0 && d.acts[0] !== 'walk') parts.push(`đi bộ ${n(d.walkMin)} phút`)
+  if (d.kcal > 0) parts.push(`${n(d.kcal)} kcal`)
+  return parts.join(', ')
 }
 
-/** "19 set · 12k kg · chạy 4,6 km" — chỉ kể phần thật sự đã tập. */
-function describe(s: DayStat): string {
-  const parts: string[] = []
-  if (s.sets > 0) parts.push(`${s.sets} set`, `${volumeShort(s.volume)} kg`)
-  if (s.km > 0) parts.push(`chạy ${n(s.km, 1)} km`)
-  if (s.walkMin > 0) parts.push(`đi bộ ${n(s.walkMin)} phút`)
-  return parts.join(' · ')
+function headline(d: HistoryDay): [string, string] {
+  if (d.kg > 0) return [n(d.kg), 'kg']
+  if (d.km > 0) return [n(d.km, 1), 'km']
+  if (d.sets > 0) return [n(d.sets), 'set']
+  return [n(d.walkMin), 'phút']
 }
 
+/** Lịch sử: đã tập bao nhiêu ngày, ngày nào tập gì. Mỗi loại tập giữ đúng màu của nó. */
 export function History({ onOpenDay }: { onOpenDay: (date: string) => void }) {
   const data = useData()
-  const [range, setRange] = useState<7 | 30>(7)
+  const [range, setRange] = useState<Range>('7')
+  useTone('rest')
 
-  const stats = useMemo(() => buildStats(lastNDays(range), data), [range, data])
-  const total = (pick: (s: DayStat) => number) => stats.reduce((sum, s) => sum + pick(s), 0)
-
-  return (
-    <div className="screen">
-      <h1 className="h1">Lịch sử</h1>
-
-      <div className="seg">
-        <button aria-pressed={range === 7} onClick={() => setRange(7)}>
-          7 ngày
-        </button>
-        <button aria-pressed={range === 30} onClick={() => setRange(30)}>
-          30 ngày
-        </button>
-      </div>
-
-      <div className="card">
-        <div className="grid4" style={{ textAlign: 'center' }}>
-          <Metric label="ngày tập" value={`${stats.filter((s) => s.trained).length}/${range}`} />
-          <Metric label="set" value={n(total((s) => s.sets))} />
-          <Metric label="kg volume" value={volumeShort(total((s) => s.volume))} />
-          <Metric label="km chạy" value={n(total((s) => s.km), 1)} />
-        </div>
-      </div>
-
-      <section className="card">
-        <h2 className="h2" style={{ marginBottom: 6 }}>
-          Từng ngày
-        </h2>
-        <div className="list">
-          {[...stats].reverse().map((s) => (
-            <button key={s.date} className="entry" onClick={() => onOpenDay(s.date)}>
-              <span className="grow">
-                <span className="row" style={{ gap: 6 }}>
-                  <span>{dayLabel(s.date)}</span>
-                  {s.types.includes('run') && <span className="badge run">chạy</span>}
-                  {s.types.includes('lift') && <span className="badge good">tạ</span>}
-                  {s.types.includes('rest') && <span className="badge est">nghỉ</span>}
-                </span>
-                <span className="dim num">{s.trained ? describe(s) : 'chưa log buổi tập'}</span>
-              </span>
-              {s.kcal > 0 && (
-                <span className="entry-kcal">
-                  {n(s.kcal)} <span className="dim">kcal</span>
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-      </section>
-    </div>
+  const today = dateKey()
+  const days = useMemo(
+    () => historyDays(data, lastNDays(Number(range), today), exerciseMap(data)),
+    [range, data, today],
   )
-}
+  const byDate = new Map(days.map((d) => [d.date, d]))
+  const cells = calendarCells(
+    days.map((d) => d.date),
+    (d) => parseDateKey(d).getDay(),
+  )
+  // 7 ngày gần nhất bắt đầu ở thứ nào cũng được; 30 ngày thì xếp theo tuần từ thứ Hai.
+  const heads =
+    range === '7' ? cells.map((d) => weekday(d!)) : ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+  const total = (pick: (d: HistoryDay) => number) => days.reduce((sum, d) => sum + pick(d), 0)
+  const trained = days.filter((d) => d.acts.length > 0).length
+  const shown = ACTS.filter(([act]) => days.some((d) => d.acts.includes(act)))
 
-function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div>
-      <div className="num" style={{ fontSize: 20, fontWeight: 700 }}>
-        {value}
+    <div className="today plain">
+      <section className="sb" data-tone="rest">
+        <h1 className="sb-title">Ngày đã tập</h1>
+        <ScoreNumber value={`${trained}/${range}`} unit="ngày" />
+        <p className="sb-note">{historyNote(data, Number(range), today)}</p>
+        <BoardPick label="Khoảng thời gian" options={RANGES} value={range} onChange={setRange} />
+      </section>
+
+      <div className="today-body">
+        <div className="cal" role="group" aria-label="Lịch tập">
+          {heads.map((h) => (
+            <span key={h} className="cal-head" aria-hidden="true">
+              {h}
+            </span>
+          ))}
+          {cells.map((date, i) => {
+            const d = date && byDate.get(date)
+            if (!d) return <span key={`trong-${i}`} />
+            return (
+              <button
+                key={d.date}
+                className="cal-day"
+                data-on={d.acts.length > 0 || undefined}
+                aria-current={d.date === today ? 'date' : undefined}
+                aria-label={`${fullDate(d.date)}, ${d.title || 'không tập'}`}
+                style={{ background: fill(d.acts, 135) }}
+                onClick={() => onOpenDay(d.date)}
+              >
+                {parseDateKey(d.date).getDate()}
+              </button>
+            )
+          })}
+        </div>
+        {shown.length > 0 && (
+          <ul className="cal-legend">
+            {shown.map(([act, label, color]) => (
+              <li key={act}>
+                <i style={{ background: color }} />
+                {label}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <dl className="figs">
+          <div>
+            <dt>Set</dt>
+            <dd>{n(total((d) => d.sets))}</dd>
+          </div>
+          <div>
+            <dt>Tổng tạ</dt>
+            <dd>
+              {n(total((d) => d.kg))}
+              <small>kg</small>
+            </dd>
+          </div>
+          <div>
+            <dt>Chạy bộ</dt>
+            <dd>
+              {n(total((d) => d.km), 1)}
+              <small>km</small>
+            </dd>
+          </div>
+        </dl>
+
+        <div className="log-head">
+          <h2>Từng ngày</h2>
+        </div>
+        {[...days].reverse().map((d) => {
+          if (d.acts.length === 0) {
+            return (
+              <button key={d.date} className="day-rest" onClick={() => onOpenDay(d.date)}>
+                <span>{dayLabel(d.date)}</span>
+                <span>{d.date === today ? 'Chưa tập' : d.runDay ? 'Không chạy' : 'Nghỉ'}</span>
+              </button>
+            )
+          }
+          const [value, unit] = headline(d)
+          return (
+            <button
+              key={d.date}
+              className="log-row day-row"
+              style={{ '--mark': fill(d.acts, 180) } as CSSProperties}
+              onClick={() => onOpenDay(d.date)}
+            >
+              <span>
+                <span className="sb-ex">{d.title}</span>
+                <span className="sb-sub">{describe(d)}</span>
+              </span>
+              <span className="log-num">
+                {value}
+                <small> {unit}</small>
+              </span>
+            </button>
+          )
+        })}
       </div>
-      <div className="dim">{label}</div>
     </div>
   )
 }

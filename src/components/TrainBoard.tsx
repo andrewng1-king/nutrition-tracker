@@ -1,7 +1,7 @@
 import type { VolPeriod } from '../lib/volume'
 import { usePref } from '../lib/hooks'
 import type { LiftMode } from '../lib/types'
-import { ScoreNumber } from './Scoreboard'
+import { BoardPick, ScoreNumber } from './Scoreboard'
 
 export type TrainMode = LiftMode | 'run'
 
@@ -68,13 +68,12 @@ export function TrainBoard({
       <ScoreNumber value={value} unit={unit} />
       <p className="sb-note">{note}</p>
       {period && (
-        <div className="sb-week tb-periods" role="group" aria-label="Khung thời gian">
-          {PERIODS.map(([p, label]) => (
-            <button key={p} aria-pressed={p === period} onClick={() => onPeriod?.(p)}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <BoardPick
+          label="Khung thời gian"
+          options={PERIODS}
+          value={period}
+          onChange={(p) => onPeriod?.(p)}
+        />
       )}
     </section>
   )
