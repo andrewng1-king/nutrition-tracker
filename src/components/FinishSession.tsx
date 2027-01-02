@@ -20,12 +20,13 @@ import {
   type GroupVolume,
 } from '../lib/muscles'
 import { clearRest } from '../lib/rest'
-import { doneSets, pendingIndexes } from '../lib/setRows'
+import { doneSets, openDrafts, tickPending } from '../lib/setRows'
 import { clearPlan, exerciseMap, getDay, setLiftDone, setLiftEntry } from '../lib/storage'
 import { flushSync, type SaveResult } from '../lib/sync'
 import type { LiftGroup, LiftMode } from '../lib/types'
 import { beatNote, sessionToBeat, workoutName } from '../lib/today'
 import { walkLabel } from '../lib/walk'
+import { IconCheck } from './icons'
 import { Popup } from './Popup'
 import { ScoreNumber } from './Scoreboard'
 
@@ -36,7 +37,7 @@ type Step = 'confirm' | 'start' | 'saving' | 'done'
 const MIN_SPIN_MS = 700
 
 /**
- * Bấm "Hoàn thành buổi tập": gom nốt set đã điền mà chưa tick, dọn kế hoạch, đẩy
+ * Bấm "Hoàn thành buổi tập": hỏi từng bài còn set chưa tick, dọn kế hoạch, đẩy
  * lên Supabase (vòng quay chờ đúng lượt đồng bộ đó), rồi hiện dấu tick và tổng
  * kết buổi.
  */
@@ -56,16 +57,16 @@ export function FinishSession({
   const exById = useMemo(() => exerciseMap(data), [data])
 
   // Chụp lại phần chưa tick lúc mở popup — nháp không đổi trong lúc popup đang mở.
-  const [leftover] = useState(() => {
-    const drafts = Object.values(draftStore.get()).filter(
-      (d) => d.date === date && exById.get(d.exerciseId)?.mode === mode,
-    )
-    const pendingSets = drafts.reduce((sum, d) => {
-      const ex = exById.get(d.exerciseId)
-      return sum + (ex ? pendingIndexes(d.rows, isBodyweight(ex)).length : 0)
-    }, 0)
-    return { drafts, pendingSets }
-  })
+  const [drafts] = useState(() => openDrafts(draftStore.get(), date, mode, exById))
+  const unticked = drafts.filter((d) => d.pending.length > 0)
+  // Bài người dùng xác nhận là đã tập. Mặc định không bài nào: set điền sẵn mà lưu
+  // nhầm thì hỏng kỷ lục và mục tiêu buổi sau, bỏ nhầm thì chỉ phải chạm một cái.
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set())
+  const toggleKept = (id: string) => {
+    const next = new Set(kept)
+    if (!next.delete(id)) next.add(id)
+    setKept(next)
+  }
   const day = getDay(date, data)
   const inMode = (id: string) => exById.get(id)?.mode === mode
   const lifts = (day.lifts ?? []).filter((e) => inMode(e.exerciseId))
@@ -73,27 +74,24 @@ export function FinishSession({
   const unplayed = plan.filter(
     (p) =>
       !lifts.some((e) => e.exerciseId === p.exerciseId) &&
-      !leftover.drafts.some((d) => d.exerciseId === p.exerciseId),
-  ).length
+      !unticked.some((d) => d.ex.id === p.exerciseId),
+  )
 
-  const needsConfirm = leftover.pendingSets > 0 || unplayed > 0
+  const needsConfirm = unticked.length > 0 || unplayed.length > 0
   const [step, setStep] = useState<Step>(needsConfirm ? 'confirm' : 'start')
   const [synced, setSynced] = useState<SaveResult>('local')
 
-  const save = (tickPending: boolean) => {
-    if (tickPending) {
-      for (const d of leftover.drafts) {
-        const ex = exById.get(d.exerciseId)
-        if (!ex) continue
-        const body = isBodyweight(ex)
-        const pending = pendingIndexes(d.rows, body)
-        const rows = d.rows.map((r, i) => (pending.includes(i) ? { ...r, done: true } : r))
-        setLiftEntry(date, d.exerciseId, doneSets(rows, body))
-      }
+  const save = () => {
+    for (const { ex, draft } of unticked) {
+      if (!kept.has(ex.id)) continue
+      const body = isBodyweight(ex)
+      setLiftEntry(date, ex.id, doneSets(tickPending(draft.rows, body), body))
     }
     // Set đã tick đã nằm trong log từ lúc tick — nháp chỉ còn phần bị bỏ.
-    const ids = leftover.drafts.map((d) => d.exerciseId)
-    clearDrafts(date, ids)
+    clearDrafts(
+      date,
+      drafts.map((d) => d.ex.id),
+    )
     // Buổi đã xong thì kế hoạch hết việc: bài chưa tập không còn treo "kế hoạch".
     if (plan.length > 0) clearPlan(date, plan.map((p) => p.exerciseId))
     // Chốt buổi: từ giờ bấm vào chỉ xem tổng kết, muốn sửa phải mở lại có xác nhận.
@@ -104,7 +102,7 @@ export function FinishSession({
   }
 
   useEffect(() => {
-    if (step === 'start') save(false)
+    if (step === 'start') save()
     if (step !== 'saving') return
     let alive = true
     const wait = new Promise((resolve) => setTimeout(resolve, MIN_SPIN_MS))
@@ -118,37 +116,68 @@ export function FinishSession({
     }
   }, [step])
 
+  const keptSets = unticked.reduce((sum, d) => sum + (kept.has(d.ex.id) ? d.pending.length : 0), 0)
+
   const close = step === 'done' ? onDone : step === 'confirm' ? onCancel : () => {}
 
   return (
     <Popup label="Hoàn thành buổi tập" onClose={close} tone={mode}>
       {step === 'confirm' && (
         <>
-          <p className="pop-title">Còn phần chưa xong</p>
-          <p className="pop-text">
-            {[
-              leftover.pendingSets > 0 && `${leftover.pendingSets} set đã điền nhưng chưa tick.`,
-              unplayed > 0 && `${unplayed} bài trong kế hoạch chưa tập, sẽ bỏ khỏi kế hoạch.`,
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          </p>
-          {leftover.pendingSets > 0 ? (
+          {unticked.length > 0 ? (
             <>
-              <button className="btn primary full" onClick={() => save(true)}>
-                Tick hết và hoàn thành
-              </button>
-              {lifts.length > 0 && (
-                <button className="btn full" onClick={() => save(false)}>
-                  Bỏ set chưa tick
-                </button>
-              )}
+              <p className="pop-title">Bài nào bạn đã tập?</p>
+              <p className="pop-text">
+                {unticked.length === 1 ? 'Bài này' : `${unticked.length} bài này`} còn set chưa
+                tick. Chọn bài đã tập để lưu, không chọn thì các set đó bị bỏ.
+              </p>
+              <div className="left-list">
+                {unticked.map(({ ex, done, pending }) => (
+                  <button
+                    key={ex.id}
+                    className="left-row"
+                    role="checkbox"
+                    aria-checked={kept.has(ex.id)}
+                    onClick={() => toggleKept(ex.id)}
+                  >
+                    <span className="grow">
+                      <span className="sb-ex">{ex.name}</span>
+                      <span className="ws-sets num">
+                        {pending.map((s) => shortSet(s)).join('  ·  ')}
+                      </span>
+                      <span className="sb-sub">
+                        {kept.has(ex.id) ? 'Lưu' : 'Bỏ'} {pending.length} set chưa tick
+                        {done > 0 && `, giữ ${done} set đã tick`}
+                      </span>
+                    </span>
+                    <span className="set-check">
+                      <IconCheck className="ico" />
+                    </span>
+                  </button>
+                ))}
+              </div>
             </>
           ) : (
-            <button className="btn primary full" onClick={() => save(false)}>
-              Hoàn thành
-            </button>
+            <p className="pop-title">Còn bài chưa tập</p>
           )}
+          {unplayed.length > 0 && (
+            <p className="pop-text">
+              Chưa tập, sẽ bỏ khỏi kế hoạch:{' '}
+              {unplayed.map((p) => exById.get(p.exerciseId)?.name).join(', ')}.
+            </p>
+          )}
+          {/* Chưa tick set nào thì phải chọn ít nhất một bài, không thì chẳng có gì để lưu. */}
+          <button
+            className="btn primary full"
+            disabled={lifts.length === 0 && kept.size === 0}
+            onClick={save}
+          >
+            {keptSets > 0
+              ? `Lưu thêm ${keptSets} set và hoàn thành`
+              : unticked.length > 0 && lifts.length > 0
+                ? 'Chỉ lưu set đã tick'
+                : 'Hoàn thành'}
+          </button>
           <button className="btn full" onClick={onCancel}>
             Quay lại
           </button>

@@ -1,6 +1,6 @@
-import type { DraftDrop, DraftRow } from './draft'
-import { parseKg } from './lift'
-import type { LiftSet } from './types'
+import type { DraftDrop, DraftMap, DraftRow, LiftDraft } from './draft'
+import { isBodyweight, parseKg } from './lift'
+import type { Exercise, LiftMode, LiftSet } from './types'
 
 /** Điền lại ô nhập theo kiểu số Việt Nam — parseKg đọc lại được cả , và . */
 export const kgInput = (kg: number) => String(kg).replace('.', ',')
@@ -42,6 +42,45 @@ export function doneSets(rows: DraftRow[], bodyweight: boolean): LiftSet[] {
 /** Chỉ số các dòng chưa tick nhưng đã điền đủ để lưu. */
 export function pendingIndexes(rows: DraftRow[], bodyweight: boolean): number[] {
   return rows.flatMap((r, i) => (!r.done && isValidSet(rowToSet(r), bodyweight) ? [i] : []))
+}
+
+/** Một bài còn bản nháp trong buổi. */
+export interface OpenDraft {
+  ex: Exercise
+  draft: LiftDraft
+  /** số set đã tick */
+  done: number
+  /**
+   * Set điền đủ mà chưa tick. Không chắc là đã tập: mở bài ra app điền sẵn số lần
+   * trước, bấm ± một cái là cả loạt set điền sẵn đó vào nháp.
+   */
+  pending: LiftSet[]
+}
+
+/** Các bài còn nháp trong buổi, bài mở trước đứng trước. */
+export function openDrafts(
+  drafts: DraftMap,
+  date: string,
+  mode: LiftMode,
+  exById: Map<string, Exercise>,
+): OpenDraft[] {
+  return Object.values(drafts).flatMap((draft) => {
+    const ex = exById.get(draft.exerciseId)
+    if (!ex || draft.date !== date || ex.mode !== mode) return []
+    const body = isBodyweight(ex)
+    return {
+      ex,
+      draft,
+      done: doneSets(draft.rows, body).length,
+      pending: pendingIndexes(draft.rows, body).map((i) => rowToSet(draft.rows[i])),
+    }
+  })
+}
+
+/** Tick hết các set đã điền đủ. */
+export function tickPending(rows: DraftRow[], bodyweight: boolean): DraftRow[] {
+  const pending = new Set(pendingIndexes(rows, bodyweight))
+  return rows.map((r, i) => (pending.has(i) ? { ...r, done: true } : r))
 }
 
 /**

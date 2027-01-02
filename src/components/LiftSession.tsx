@@ -32,8 +32,10 @@ import {
   isValidSet,
   kgInput,
   moveRow,
+  openDrafts,
   pendingIndexes,
   rowToSet,
+  tickPending,
 } from '../lib/setRows'
 import {
   activeExercises,
@@ -195,24 +197,29 @@ export function LiftSession({
   }
 
   const total = Math.round(summarize(lifts, exById, bodyKg).volume)
-  const rows = sessionRows(lifts, plan, exById)
+  const open = openDrafts(drafts, date, mode, exById)
+  const rows = sessionRows(
+    lifts,
+    plan,
+    open.map((d) => d.ex),
+    exById,
+  )
   const unlogged = plan.filter((p) => !lifts.some((e) => e.exerciseId === p.exerciseId))
   const fresh = lifts.length === 0 && plan.length === 0
   const title = mode === 'gym' ? 'Buổi tập tạ' : 'Buổi calisthenic'
-  const hasDraft = (id: string) => Boolean(drafts[`${date}|${id}`])
+  const hasDraft = (id: string) => open.some((d) => d.ex.id === id)
   // Set đã điền mà chưa tick, nằm trong nháp — vẫn đủ để bấm hoàn thành.
-  const pendingSets = Object.values(drafts)
-    .filter((d) => d.date === date && inMode(d.exerciseId))
-    .reduce((sum, d) => {
-      const ex = exById.get(d.exerciseId)
-      return sum + (ex ? pendingIndexes(d.rows, isBodyweight(ex)).length : 0)
-    }, 0)
-  const canFinish = lifts.length > 0 || pendingSets > 0
+  const canFinish = lifts.length > 0 || open.some((d) => d.pending.length > 0)
   const walk = mode === 'gym' ? day.walk : undefined
   const offerWalk = mode === 'gym' && canFinish && !walk
   // Việc kế tiếp là nút màu: bài đang dở hoặc bài chưa tập, hết bài thì đi bộ dốc,
   // xong cả thì hoàn thành. Hoàn thành lúc nào cũng có, lùi xuống nút xám khi còn việc.
-  const next = rows.find((r) => hasDraft(r.ex.id)) ?? rows.find((r) => !r.entry)
+  // Bài ngoài kế hoạch mới mở ra xem, chưa tick set nào, thì không giành nút này.
+  const mine = rows.filter((r) => r.entry || r.planned)
+  const next =
+    mine.find((r) => hasDraft(r.ex.id)) ??
+    mine.find((r) => !r.entry) ??
+    (fresh ? rows[0] : undefined)
 
   // Cùng con số và cùng câu với bảng Hôm nay: buổi phải vượt, rồi tổng tạ đang lên.
   const whole = [...lifts, ...planAsEntries(unlogged)]
@@ -313,7 +320,11 @@ export function LiftSession({
                       ? entry.sets.map((s) => shortSet(s)).join('  ·  ')
                       : planLabel(planned ?? [])}
                   </span>
-                  {hasDraft(ex.id) && <span className="sb-sub">Đang nhập dở</span>}
+                  {hasDraft(ex.id) && (
+                    <span className="sb-sub ws-open">
+                      {entry ? 'Còn set chưa tick' : 'Đã mở, chưa tick set nào'}
+                    </span>
+                  )}
                 </span>
                 <span className="ws-count">
                   {planned ? `${done}/${planned.length}` : done}
@@ -374,7 +385,7 @@ export function LiftSession({
           <button
             className="danger"
             onClick={() => {
-              const ids = [...lifts.map((e) => e.exerciseId), ...plan.map((p) => p.exerciseId)]
+              const ids = rows.map((r) => r.ex.id)
               clearWorkout(date, ids, mode)
               clearDrafts(date, ids)
               if (walk) setWalk(date, undefined)
@@ -407,11 +418,13 @@ interface SessionRow {
 
 /**
  * Thứ tự trong buổi: đi theo kế hoạch trước (đúng thứ tự định tập), bài log
- * ngoài kế hoạch nối vào sau theo giờ log.
+ * ngoài kế hoạch nối vào sau theo giờ log, cuối cùng là bài mới mở ra mà chưa tick set
+ * nào — không hiện ở đây thì lúc hoàn thành bị hỏi về một bài không thấy đâu.
  */
 function sessionRows(
   lifts: LiftEntry[],
   plan: PlanItem[],
+  opened: Exercise[],
   exById: Map<string, Exercise>,
 ): SessionRow[] {
   const out: SessionRow[] = []
@@ -424,6 +437,9 @@ function sessionRows(
     if (plan.some((p) => p.exerciseId === entry.exerciseId)) continue
     const ex = exById.get(entry.exerciseId)
     if (ex) out.push({ ex, entry })
+  }
+  for (const ex of opened) {
+    if (!out.some((r) => r.ex.id === ex.id)) out.push({ ex })
   }
   return out
 }
@@ -844,6 +860,8 @@ function SetEditor({
   const wouldPr = best > 0 && record > 0 && best > record
 
   const pending = pendingIndexes(rows, body)
+  // Bài ngoài kế hoạch đã có nháp: cũng phải có chỗ để bỏ đi.
+  const started = touched.current || getDraft(date, ex.id) !== undefined
   const doneCount = doneSets(rows, body).length
   const allDone = doneCount > 0 && focus === -1 && pending.length === 0
 
@@ -853,7 +871,7 @@ function SetEditor({
   }
 
   const tickAllAndFinish = () => {
-    change((prev) => prev.map((r, i) => (pending.includes(i) ? { ...r, done: true } : r)))
+    change((prev) => tickPending(prev, body))
     finish()
   }
 
@@ -1134,7 +1152,7 @@ function SetEditor({
         </button>
       )}
 
-      {(existing || planned) && (
+      {(existing || planned || started) && (
         <div className="ws-links">
           <button
             className="danger"

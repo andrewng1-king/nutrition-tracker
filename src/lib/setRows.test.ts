@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import type { DraftRow } from './draft'
+import type { DraftMap, DraftRow } from './draft'
 import {
   doneSets,
   editRowField,
   focusIndex,
   initialRows,
   moveRow,
+  openDrafts,
   pendingIndexes,
   rowFromSet,
   rowToSet,
+  tickPending,
 } from './setRows'
+import type { Exercise } from './types'
 
 const row = (kg: string, reps: string, done = false, drops: DraftRow['drops'] = []): DraftRow => ({
   kg,
@@ -157,5 +160,51 @@ describe('focusIndex', () => {
   it('collapses on -1 and on an index that no longer exists', () => {
     expect(focusIndex(rows, -1)).toBe(-1)
     expect(focusIndex(rows, 3)).toBe(-1)
+  })
+})
+
+describe('bài còn nháp lúc hoàn thành', () => {
+  const ex = (id: string, x: Partial<Exercise> = {}): [string, Exercise] => [
+    id,
+    { id, name: id, mode: 'gym', group: 'chest', gear: 'db', ...x } as Exercise,
+  ]
+  const EX = new Map([ex('bench'), ex('row'), ex('pull', { mode: 'calisthenic', gear: 'body' })])
+  const draft = (exerciseId: string, rows: DraftRow[], date = '2027-01-01') => ({
+    [`${date}|${exerciseId}`]: {
+      date,
+      mode: 'gym' as const,
+      exerciseId,
+      exerciseName: exerciseId,
+      rows,
+      updatedAt: 1,
+    },
+  })
+
+  it('nêu đúng bài, số set đã tick và chưa tick', () => {
+    const drafts: DraftMap = {
+      ...draft('bench', [row('30', '10'), row('30', '10'), row('', '')]),
+      ...draft('row', [row('40', '8', true), row('40', '8')]),
+    }
+    const open = openDrafts(drafts, '2027-01-01', 'gym', EX)
+    expect(open.map((d) => [d.ex.id, d.done, d.pending.length])).toEqual([
+      ['bench', 0, 2],
+      ['row', 1, 1],
+    ])
+    expect(open[0].pending[0]).toEqual({ kg: 30, reps: 10 })
+  })
+
+  it('bỏ qua ngày khác, chế độ khác và bài không còn', () => {
+    const drafts: DraftMap = {
+      ...draft('bench', [row('30', '10')], '2026-12-31'),
+      ...draft('pull', [row('', '8')]),
+      ...draft('gone', [row('30', '10')]),
+    }
+    expect(openDrafts(drafts, '2027-01-01', 'gym', EX)).toEqual([])
+    expect(openDrafts(drafts, '2027-01-01', 'calisthenic', EX)).toHaveLength(1)
+  })
+
+  it('tick hết chỉ tick set điền đủ', () => {
+    const rows = tickPending([row('30', '10'), row('30', ''), row('30', '9', true)], false)
+    expect(rows.map((r) => r.done)).toEqual([true, false, true])
   })
 })

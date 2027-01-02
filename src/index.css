@@ -2369,6 +2369,46 @@ input[type='number']::-webkit-inner-spin-button {
   white-space: nowrap;
 }
 
+.ws-open {
+  color: #ffffff;
+}
+
+/* Lúc hoàn thành: từng bài còn set chưa tick, chạm để giữ */
+.left-list {
+  align-self: stretch;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.left-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 0;
+  border-top: 1px solid var(--hair);
+  text-align: left;
+}
+
+.left-row .set-check .ico {
+  visibility: hidden;
+}
+
+.left-row[aria-checked='true'] .set-check {
+  background: var(--tone);
+  box-shadow: none;
+  color: var(--tone-ink);
+}
+
+.left-row[aria-checked='true'] .set-check .ico {
+  visibility: visible;
+}
+
+.left-row[aria-checked='true'] .sb-sub {
+  color: #ffffff;
+}
+
 .ws-row[data-done] .ws-count {
   font-weight: 700;
   color: var(--tone);
