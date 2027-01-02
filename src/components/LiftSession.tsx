@@ -65,6 +65,7 @@ import { GroupFilter, NO_FILTER, matchesFilter } from './GroupFilter'
 import { IconArrowDown, IconCheck, IconTrash, IconX } from './icons'
 import { LastNote, NoteField } from './Note'
 import { Page } from './Page'
+import { PlaylistButton } from './PlaylistButton'
 import { RestBar } from './RestBar'
 import { ScoreNumber } from './Scoreboard'
 import { Stepper } from './Stepper'
@@ -313,6 +314,7 @@ export function LiftSession({
       title={date === dateKey() ? title : `${title}, ${dayLabel(date)}`}
       onBack={onClose}
       tone={mode}
+      action={<PlaylistButton playlist={data.settings.playlist} />}
       board={
         fresh ? undefined : (
           <section className="sb" data-tone={mode}>

@@ -61,6 +61,7 @@ src/
   lib/setRows.ts         dòng nhập set: tick, set chờ lưu, dựng từ log / kế hoạch / lần trước
   lib/draft.ts           bản nháp ô nhập set, sống qua lúc app bị tắt
   lib/rest.ts            đồng hồ nghỉ giữa set
+  lib/playlist.ts        đọc link playlist Spotify
   lib/readData.ts        đọc & kiểm tra dữ liệu từ máy, backup, Supabase
   lib/persistence.ts     ghi localStorage, báo khi không lưu / không đọc được
   lib/sync.ts            đồng bộ Supabase + đăng nhập bằng mã email
@@ -136,6 +137,12 @@ bên cạnh từ set đầu tiên.
   vòng lime đánh dấu kỷ lục mới, chạm một điểm để xem set của buổi đó.
 - **Bản nháp**: số đang gõ dở được lưu ngay trên máy (và đồng bộ nếu đã đăng nhập). App bị tắt
   giữa buổi thì lần mở sau hỏi *"Bạn đang tập dở …, tiếp tục không?"*.
+
+## Nhạc tập
+
+Dán link một playlist ở **Cài đặt → Nhạc tập** thì góc phải trang buổi tập có nút **Spotify**, bấm
+là mở thẳng playlist đó trong app Spotify. Chỉ là một đường link: không đăng nhập Spotify, không
+điều khiển nhạc từ trong app. Chưa dán link thì không có nút.
 
 ## Buổi chạy bộ
 

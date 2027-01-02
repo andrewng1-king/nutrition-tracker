@@ -216,6 +216,8 @@ export interface Settings {
   runDayWeekdays: number[]
   /** số buổi muốn tập mỗi tuần — màn Hôm nay đếm theo số này */
   weeklyGoal: number
+  /** link playlist Spotify nghe lúc tập; đọc qua `playlistLinks` ở lib/playlist.ts */
+  playlist?: string
 }
 
 /**
